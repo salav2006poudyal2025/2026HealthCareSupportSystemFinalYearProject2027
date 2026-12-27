@@ -137,15 +137,90 @@ app.use((error, req, res, next) => {
 });
 
 async function start() {
+  let stage = "environment validation";
   try {
     validateEnvironment();
+    stage = "MongoDB connection";
     await mongoose.connect(process.env.MONGODB_URI);
+    stage = "Admin initialization";
     await initializeAdmin();
-    httpServer.listen(PORT, () => {
-      console.log(`Server running on port ${PORT}`);
+    stage = "HTTP server listen";
+    await new Promise((resolve, reject) => {
+      const onError = (error) => {
+        httpServer.off("listening", onListening);
+        reject(error);
+      };
+      const onListening = () => {
+        httpServer.off("error", onError);
+        console.log(`Server running on port ${PORT}`);
+        resolve();
+      };
+      httpServer.once("error", onError);
+      httpServer.once("listening", onListening);
+      httpServer.listen(PORT);
     });
   } catch (error) {
-    console.error("Startup failed; verify backend configuration and database availability.");
+    const secrets = [
+      process.env.MONGODB_URI,
+      process.env.JWT_SECRET,
+      process.env.ADMIN_INITIAL_PASSWORD,
+      process.env.GROQ_API_KEY,
+      process.env.CLOUDINARY_API_KEY,
+      process.env.CLOUDINARY_API_SECRET,
+      process.env.ADMIN_RECOVERY_PASSWORD,
+      process.env.ADMIN_RECOVERY_CONFIRM,
+    ].filter(Boolean);
+    const redact = (value) => {
+      let message = String(value).replace(/mongodb(?:\+srv)?:\/\/[^\s"'<>]+/gi, "[REDACTED_MONGODB_URI]");
+      for (const secret of secrets) {
+        message = message.split(secret).join("[REDACTED]");
+      }
+      return message;
+    };
+    console.error(`Startup failed during ${stage}.`);
+    const seenErrors = new Set();
+    const loggedDiagnostics = new Set();
+    let diagnosticCount = 0;
+    const logErrorDetails = (detail, label, depth = 0) => {
+      if (!detail || depth > 4 || diagnosticCount >= 12) return;
+      if (typeof detail === "object" && seenErrors.has(detail)) return;
+      if (typeof detail === "object") seenErrors.add(detail);
+      if (detail instanceof Map) {
+        for (const description of detail.values()) {
+          logErrorDetails(description.error, "MongoDB server connection", depth + 1);
+        }
+        return;
+      }
+      if (detail.message || detail.code || detail.name) {
+        const name = detail.name || "Error";
+        const safeCode = detail.code ? redact(detail.code) : "";
+        const safeMessage = detail.message ? redact(detail.message) : "";
+        const signature = `${label}|${name}|${safeCode}|${safeMessage}`;
+        if (!loggedDiagnostics.has(signature)) {
+          const code = safeCode ? ` (${safeCode})` : "";
+          const message = safeMessage ? `: ${safeMessage}` : "";
+          console.error(`${label}: ${name}${code}${message}`);
+          loggedDiagnostics.add(signature);
+          diagnosticCount += 1;
+        }
+      }
+      logErrorDetails(detail.cause, "Underlying cause", depth + 1);
+      logErrorDetails(detail.reason, "MongoDB topology", depth + 1);
+      if (detail.reason?.servers instanceof Map) {
+        logErrorDetails(detail.reason.servers, "MongoDB servers", depth + 1);
+      }
+    };
+    logErrorDetails(error, "Startup error");
+    if (!diagnosticCount) {
+      console.error("Startup failed with an error that contained no diagnostic message.");
+    }
+    if (mongoose.connection.readyState !== 0) {
+      try {
+        await mongoose.disconnect();
+      } catch (disconnectError) {
+        console.error(`MongoDB cleanup failed: ${redact(disconnectError.message || disconnectError)}`);
+      }
+    }
     process.exit(1);
   }
 }

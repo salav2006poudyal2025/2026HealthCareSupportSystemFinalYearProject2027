@@ -265,8 +265,14 @@ function AuthPage({ role }) {
         setError('Enter a valid email address and password.')
       } else if (requestError.response?.status === 401 || requestError.response?.status === 403) {
         setError('The email or password is incorrect, or this account does not have access to this portal.')
+      } else if (requestError.response?.status === 429) {
+        const retryAfter = Number(requestError.response.headers?.['retry-after'])
+        const waitMessage = Number.isFinite(retryAfter) && retryAfter > 0
+          ? ` Please try again in about ${Math.ceil(retryAfter / 60)} minute${Math.ceil(retryAfter / 60) === 1 ? '' : 's'}.`
+          : ' Please wait before trying again.'
+        setError(`${requestError.response.data?.message || 'Too many sign-in attempts.'}${waitMessage}`)
       } else {
-        setError('Sign-in could not be completed. Please try again.')
+        setError(requestError.response?.data?.message || 'Sign-in could not be completed. Please try again.')
       }
     } finally {
       setLoading(false)
