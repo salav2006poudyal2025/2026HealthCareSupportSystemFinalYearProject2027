@@ -1,60 +1,253 @@
-# Healthcare System implementation status
+# Healthcare System - Implementation Progress
 
-This is a status snapshot, not a claim that the complete FYP checklist has passed end-to-end acceptance testing.
+**Last updated:** 2026-12-27
 
-## Authentication and environment
+This document describes the features present in the project code, what has
+actually been tested, and what still needs work. "Implemented" means the
+feature exists in the code; it does not automatically mean that every real
+account or production setup has been tested.
 
-- The React sign-in calls the Express `POST /api/auth/login` endpoint; the frontend demo-success path and public Admin registration are removed.
-- The backend normalizes email lookup, verifies bcrypt hashes, checks account activity and requested role, rate-limits login attempts, and issues JWTs. Admin/Doctor/Patient portals query protected backend routes before displaying protected content.
-- Accounts marked `mustChangePassword` are restricted to the password-change API, and the sign-in UI requires an update before redirecting to a portal. Socket authentication also rejects those sessions.
-- Startup initializes the configured Admin only when no matching account exists; it does not replace an existing password. The explicit recovery CLI requires confirmation and `--apply`.
-- The current source connected successfully to the existing Atlas cluster during the previous pass. Its URI has no database path, so the effective database is `test`; no existing records were moved, deleted, or changed. The user now reports that Admin login is resolved; credentials and account state have not been rechecked in this pass.
+## 1. Project at a glance
 
-## FYP requirements
+- The frontend is a React application built with Vite.
+- The backend is a Node.js and Express API.
+- Mongoose connects the backend to MongoDB Atlas.
+- Axios sends frontend requests to the API. It uses `VITE_API_URL` when set
+  and otherwise uses `http://localhost:5000/api`.
+- The application has separate Patient, Doctor, and Admin portals.
+- The portals and shared-record page are loaded on demand to keep the initial
+  frontend bundle smaller.
 
-`IMPLEMENTED` means code paths/UI have been added; it does not mean the feature has passed an integration test. Cloudinary-dependent items remain blocked until configuration is supplied.
+## 2. Sign-in, accounts, and access protection
 
-| ID | Requirement | Status | Implementation / remaining verification |
-|---|---|---|---|
-| P01 | Patient account setup | IMPLEMENTED | Admin-created Patient accounts, login, role guard, and profile UI; end-to-end account lifecycle still needs browser acceptance testing. |
-| P02 | Patient profile management | IMPLEMENTED | Profile API and portal; verify persistence and field validation against Atlas. |
-| P03 | Smart symptom triage | INTEGRATION TESTED | Groq model was updated to a currently available strict-JSON-schema model; synthetic non-personal triage returned HTTP 200 with a schema-valid response. |
-| P04 | Personalized AI guidance | IMPLEMENTED | Current profile allergies, medications, and conditions are included in triage input; verify privacy/response behavior with configured Groq. |
-| P05 | Action-oriented recommendations | IMPLEMENTED | Doctor discovery, appointment CTA, and emergency actions; run portal/API flow tests. |
-| P06 | Health record vault | BLOCKED | Private upload and authenticated delivery code exists; Cloudinary credentials are absent, so storage integration is unavailable and unverified. |
-| P07 | Appointment requests | INTEGRATION TESTED | Synthetic Patient request, Doctor acceptance, history/notification endpoints, and invalid date/time/day rejection passed; generated test records were removed. |
-| P08 | Secure Doctor document sharing | BLOCKED | Scoped grant/revoke and server-proxied private download code exists; Cloudinary configuration is required for end-to-end tests. |
-| P09 | Emergency location finder | INTEGRATION TESTED | Overpass and Nominatim returned valid responses for generic coordinates; browser location-denial UX remains untested. |
-| P10 | Emergency SOS | IMPLEMENTED | Configured hospital/contact number is shown; no fallback number is fabricated. Test configured and unconfigured states. |
-| P11 | External secure record sharing | BLOCKED | Hashed random link, bcrypt access code, expiry/revocation, and scoped short-lived JWT are implemented; depends on P06 for actual document delivery. |
-| P12 | Patient clinical updates | INTEGRATION TESTED | Synthetic Doctor update was readable by the Patient while permission was granted; update after revocation was denied. |
-| D01 | Doctor account management | INTEGRATION TESTED | Admin-created Doctors use bcrypt-hashed temporary passwords, Department references, and hospital-scoped create/edit/deactivate/reactivate APIs. Synthetic browser/API lifecycle and role-denial checks passed. |
-| D02 | Protected Patient access | INTEGRATION TESTED | Synthetic Patient grant/revoke was tested; Doctor profile access changed from denied to allowed and back to denied. |
-| D03 | Patient history review | IMPLEMENTED | Doctor can view profile data explicitly shared by the Patient; records require separate document permissions. |
-| D04 | Appointment management | INTEGRATION TESTED | Synthetic Doctor accepted a Patient appointment; invalid decline/date cases remain for additional testing. |
-| D05 | Clinical updates | INTEGRATION TESTED | Synthetic authorized update creation and Patient read succeeded; revoked-permission write was denied. |
-| D06 | Shared document viewer | BLOCKED | Server checks current permissions and streams private Cloudinary content; Cloudinary credentials are missing. |
-| A01 | Doctor management | INTEGRATION TESTED | Hospital-scoped Admin UI/API, search and Department filtering; synthetic create, persisted reload, edit, deactivate/reactivate, Department relationship, and Doctor-role denial checks passed. |
-| A02 | Patient account management | INTEGRATION TESTED | Synthetic Admin-created Patient and profile persisted atomically; password was hashed and account activation/deactivation worked. |
-| A03 | Department management | INTEGRATION TESTED | Synthetic create/list persistence, description, duplicate rejection, rename propagation to assigned Doctors, active-Doctor deactivation guard, and Department/Doctor reactivation checks passed. QA records were removed after reference checks. |
-| A04 | Emergency contact management | INTEGRATION TESTED | Synthetic contacts passed concurrent-primary, missing-target, inactive-primary, deactivation, and promotion checks. |
+- All three portals use the backend `POST /api/auth/login` endpoint. The
+  frontend does not treat a local/demo result as a successful login.
+- Email lookup is case-insensitive. Passwords are checked against bcrypt
+  hashes; passwords and password hashes are not returned in login responses.
+- Accounts must be active. The selected portal role must match the account's
+  actual role.
+- A signed JWT identifies the authenticated account. Protected API requests
+  check the token and re-read the account so disabled accounts cannot keep
+  using an old session.
+- Admin-only and Doctor-only API routes check roles on the backend. A role
+  supplied by the browser cannot grant access.
+- The frontend checks the current session with the backend before showing
+  protected portal content. Signing out removes the session token.
+- JWTs are stored in browser `sessionStorage`; they are removed when the user
+  signs out. They are not stored in an HttpOnly cookie.
+- Login attempts are rate-limited. The login limit is 10 attempts per
+  15 minutes. The frontend now shows a wait message when the API returns
+  HTTP 429, instead of displaying a generic sign-in error.
+- Admin accounts are initialized from backend environment settings only when
+  the configured Admin email does not already exist. The startup process does
+  not replace an existing Admin password. There is no public Admin
+  registration route.
+- Doctors and Patients are created through Admin-controlled APIs. New accounts
+  can be required to change their temporary password before using the portal.
+- An explicit Admin password recovery command exists. It requires a
+  confirmation value and an apply flag; startup does not reset passwords.
+- Socket.IO notifications require a valid JWT and active account. Accounts
+  that must change their password cannot use the socket connection.
 
-## Validation performed in this pass
+Related code: `HealthCareSystemBackEnd/routes/auth.js`,
+`HealthCareSystemBackEnd/middleware/auth.js`,
+`HealthCareSystemBackEnd/scripts/recover-admin-password.js`,
+`HealthCareSystemFrontEnd/src/App.jsx`, and
+`HealthCareSystemFrontEnd/src/portals/portalUtils.js`.
 
-- `node --check` succeeded for all 27 backend JavaScript source files.
-- Frontend `npm run lint` and `npm run build` pass; Admin, Doctor, Patient, and shared-record portals are split into lazy-loaded chunks.
-- A disposable Atlas integration test passed Admin Doctor/Patient lifecycle, duplicate department rejection, password hashing, atomic Patient/profile creation, and concurrent emergency-contact primary-state checks. It used a test-only Admin authorization stub to isolate route logic; it did not test Admin login. All generated records were removed in `finally`.
-- Browser checks confirmed Admin sign-in form required-field validation and that an unauthenticated visit to `/admin/dashboard` returns to `/admin/sign-in`. No Admin credentials were entered or checked.
-- Earlier disposable Atlas checks covered password-change gating, role denial, profile grant/revoke, clinical updates, appointment creation/acceptance and validation, notifications endpoints, and invalid map coordinates. Groq triage and OpenStreetMap lookups were exercised with synthetic input/generic coordinates. Document upload returned the expected 503 because Cloudinary is unconfigured.
-- A current-source backend instance connected to Atlas on a temporary local port during the previous pass. Invalid password, unknown email, missing credentials, wrong requested role, and unauthenticated Admin/Doctor/Patient routes returned their expected rejection statuses. The user reports the Admin login issue has since been fixed; no Admin credentials were checked during this pass.
-- In this pass, the authenticated current-source API on port 5101 connected to Atlas. Synthetic Department creation/list persistence and description, Doctor creation/list persistence without returning a password hash, Doctor edits, Department rename propagation, duplicate rejection, and Doctor/Department deactivate/reactivate behavior were exercised. Active Doctors prevented Department deactivation (409); Doctors could not be reactivated under inactive Departments (400). Admin dashboard returned 200 for an Admin session, 401 without a session, and 403 for a Doctor session. The exact synthetic Doctor and Department were removed after confirming no remaining references.
-- The already-running backend on port 5000 is stale relative to the current source: an authenticated request to `/api/admin/departments` returned Express 404, although that route exists in the current source. The current source instance on port 5101 connected to Atlas and exposed the route. The existing port-5000 and port-5173 processes were left untouched; restart the backend from `HealthCareSystemBackEnd` to make the current routes available to the existing frontend.
+## 3. Patient portal
 
-## Remaining blockers and cautions
+The Patient portal contains these sections and workflows:
 
-- Supply Cloudinary environment configuration before claiming document upload/download or external-record sharing works end-to-end. Empty optional settings are documented in `HealthCareSystemBackEnd/.env.example`.
-- Groq is configured and synthetic triage was tested. The route now uses `openai/gpt-oss-20b` strict JSON Schema output because the previously configured model ID returned `model_not_found`.
-- Patient account/profile acceptance testing remains. Doctor and Department Admin workflows were tested with synthetic Atlas records and those records were removed; the existing Admin account and unrelated records were not changed.
-- Restart the stale backend currently serving port 5000 from the current source before using the existing frontend. The source was verified on port 5101 without stopping or replacing the existing server.
-- Verify the resolved Admin password login in the user's running application without changing or resetting credentials. This pass tested Admin authorization with a short-lived locally signed JWT, not Admin password login.
-- The repository worktree contains pre-existing tracked deletions under `HealthCareSystemBackEnd/node_modules`; they were not restored or otherwise changed as part of this work.
+- **Dashboard:** shows the Patient's appointments, uploaded-record count,
+  clinical updates, and configured hospital emergency number.
+- **My Profile:** lets the Patient save profile and health information such as
+  allergies, medications, chronic conditions, blood group, and emergency
+  contact.
+- **AI Health Assistant:** sends symptom information and relevant profile
+  context to the Groq-backed triage API. It presents a recommendation, next
+  steps, warning signs, and follow-up questions. The result is informational,
+  not a diagnosis or prescription. Medical documents are not sent for AI
+  analysis.
+- **Find Doctors:** lists active Doctors at the Patient's hospital and lets the
+  Patient start an appointment request.
+- **My Appointments:** creates appointment requests and shows their status and
+  Doctor response.
+- **Clinical Updates:** displays notes shared by the care team and lets the
+  Patient update their read state.
+- **Medical Records:** provides a private-record upload form, record listing,
+  download/view, archive, and per-Doctor sharing controls. Uploads are limited
+  to 15 MB and the backend checks that the file contents match the claimed file
+  type.
+- **Profile access:** lets the Patient grant or revoke a Doctor's access to
+  profile information. Profile permission is separate from permission to read
+  a document.
+- **External secure link:** creates a link for selected records with a
+  separate access code and expiry, and lets the Patient revoke it.
+- **Emergency:** displays configured emergency contact information, supports
+  nearby-place lookup and reverse geocoding, and provides emergency actions.
+  The application does not invent a fallback hospital phone number.
+
+Related code: `HealthCareSystemFrontEnd/src/portals/PatientPortal.jsx` and
+`HealthCareSystemBackEnd/routes/patient.js`.
+
+## 4. Doctor portal
+
+- **Dashboard:** shows pending appointments, Patients sharing profiles, and
+  clinical-update counts.
+- **Shared Patients:** lists Patients who granted profile access. The Doctor
+  can view permitted profile information, such as recorded allergies,
+  medications, conditions, and blood group.
+- **Appointments:** shows requests for that Doctor. The Doctor can accept or
+  decline a request. A decline requires a reason and a date after which the
+  Patient may request again.
+- **Clinical Updates:** lets the Doctor add an update for a Patient whose
+  profile access is currently granted. The Patient receives a notification.
+- **Shared Documents:** lists documents shared specifically with that Doctor.
+  The backend checks current permission and hospital scope before streaming a
+  document.
+- Patient profile access and document access are checked separately; revoking
+  one does not grant or preserve the other.
+
+Related code: `HealthCareSystemFrontEnd/src/portals/DoctorPortal.jsx` and
+`HealthCareSystemBackEnd/routes/doctor.js`.
+
+## 5. Admin portal
+
+- **Dashboard:** displays hospital-level counts and service information.
+- **Doctors:** create, search, filter, edit, deactivate, and reactivate Doctor
+  accounts. The creation form collects a username, email, phone, specialty,
+  Department, and temporary password.
+- **Patients:** create Patient accounts and edit their basic account details
+  and active state.
+- **Departments:** create, list, rename, describe, deactivate, and reactivate
+  Departments. Renaming a Department updates the Department name stored on
+  assigned Doctors. A Department with active Doctors cannot be deactivated.
+- **Emergency contacts:** manage hospital contacts, including which contact is
+  primary. The API protects the single-primary-contact rule during updates.
+- Admin operations are scoped to the Admin's hospital. Doctor accounts must
+  refer to an active Department in the same hospital. Reactivating a Doctor
+  requires an active Department.
+
+Related code: `HealthCareSystemFrontEnd/src/portals/AdminPortal.jsx` and
+`HealthCareSystemBackEnd/routes/admin.js`.
+
+## 6. Medical records and external sharing
+
+- Patients can upload, list, view/download, and archive their own records.
+- Doctors can only access records with a current document-specific permission
+  from the owning Patient and within the same hospital.
+- Archiving a record revokes its active Doctor permissions and external links.
+- A Patient can create an external link for up to 10 selected records. The raw
+  link token is not stored in the database; a hash is stored instead.
+- External links use a bcrypt-hashed access code, expire within the configured
+  limit, can be revoked, and grant a short-lived, audience-scoped JWT only
+  after successful verification.
+- Document access and sharing actions are written to the audit log.
+- Cloudinary is the configured private storage integration, but the required
+  Cloudinary environment values are currently empty/unavailable. The API
+  returns HTTP 503 when secure storage is not configured. Therefore record
+  upload and actual document delivery have **not** passed end-to-end testing.
+
+Related code: `HealthCareSystemBackEnd/routes/documents.js`,
+`HealthCareSystemBackEnd/routes/sharing.js`, and the Cloudinary service.
+
+## 7. Notifications, audit, and data records
+
+- Notifications can be listed and marked read. Doctor appointment responses
+  and clinical updates notify the Patient; Socket.IO supports live delivery.
+- Important account, appointment, record, permission, and external-share
+  actions are recorded as audit events.
+- Main database models include Users, Hospitals, Departments, Patient
+  Profiles, Appointments, Patient Access Permissions, Medical Documents,
+  Secure Share Links, Clinical Updates, Notifications, Emergency Contacts,
+  and Audit Logs.
+- User records contain the role, active state, hospital relationship, and
+  password hash. JSON serialization includes the `id` field expected by the
+  frontend.
+
+## 8. Backend setup and runtime behavior
+
+- The backend loads configuration from its `.env` file. Required settings are
+  checked before startup; secrets are not written into source code.
+- MongoDB must connect and Admin initialization must finish before the HTTP
+  server starts listening.
+- Startup errors now identify the failing stage and report nested database or
+  network error details while redacting MongoDB URIs and configured secrets.
+- The API uses Helmet security headers, configured CORS, a JSON request-size
+  limit, general API rate limiting, and tighter limits on sign-in and
+  sensitive verification endpoints.
+- `GET /api/health` reports whether the running backend sees MongoDB as
+  connected.
+- The frontend displays field validation, loading states, server messages,
+  authentication errors, and connection failures rather than showing a
+  success state when a request fails.
+
+## 9. Feature checklist
+
+| Feature | Status | Plain-language summary |
+|---|---|---|
+| Patient account setup | IMPLEMENTED | Admin creates Patient accounts; public self-registration is not used. |
+| Patient profile | IMPLEMENTED | Profile and health details can be saved and read. |
+| Symptom triage | INTEGRATION TESTED | Synthetic, non-personal input returned a schema-valid Groq response. |
+| Personalized guidance | IMPLEMENTED | Triage input can include profile allergies, medication, and conditions. |
+| Recommendations | IMPLEMENTED | Triage results connect to Doctor discovery, appointments, or emergency actions. |
+| Medical record vault | BLOCKED | Private-storage code exists; Cloudinary setup is needed for real upload/download. |
+| Appointment requests | INTEGRATION TESTED | Synthetic Patient request, Doctor response, history, notification, and invalid-input checks passed. |
+| Doctor document sharing | BLOCKED | Permission checks and streaming code exist; Cloudinary is needed for delivery tests. |
+| Emergency location finder | INTEGRATION TESTED | Generic-coordinate lookups through OpenStreetMap services returned valid results. |
+| Emergency contact action | IMPLEMENTED | Configured hospital contact is displayed; unconfigured values are not fabricated. |
+| External record sharing | BLOCKED | Hashed link, access code, expiry, and revocation are implemented; real file delivery needs Cloudinary. |
+| Patient clinical updates | INTEGRATION TESTED | Synthetic authorized updates were visible to the Patient; a revoked Doctor was denied. |
+| Doctor account management | INTEGRATION TESTED | Synthetic Doctor create/edit/deactivate/reactivate and role-denial checks passed. |
+| Protected Patient access | INTEGRATION TESTED | Granting and revoking profile permission changed Doctor access as expected. |
+| Doctor history review | IMPLEMENTED | Doctors can view profiles shared by Patients; documents require separate permission. |
+| Doctor appointment management | INTEGRATION TESTED | Synthetic Doctor accepted a request; additional decline cases remain to test. |
+| Admin Patient management | INTEGRATION TESTED | Synthetic Patient/profile creation and activation changes passed. |
+| Admin Department management | INTEGRATION TESTED | Create, persistence, rename propagation, duplicate rejection, and deactivation/reactivation guards passed. |
+| Admin emergency contacts | INTEGRATION TESTED | Primary-contact and invalid-target/deactivation cases passed with synthetic data. |
+
+## 10. Validation already performed
+
+- Frontend `npm run lint` and `npm run build` pass, including after the latest
+  sign-in rate-limit message change.
+- Backend JavaScript syntax checks passed for the source files in the previous
+  validation pass; `node --check server.js` and `git diff --check` also passed
+  after startup diagnostics were added.
+- Synthetic Atlas API tests exercised authorization, account lifecycle,
+  password hashing, Department references, profile permissions, appointments,
+  notifications, emergency contacts, and clinical updates.
+- Browser checks covered form validation, portal protection, Department and
+  Doctor create/edit behavior, persisted reloads, and the Department/Doctor
+  activation rules.
+- Synthetic Doctor and Department QA records were removed after checking for
+  remaining references. Other test passes also removed their generated
+  records. Existing Admin credentials and unrelated user records were not
+  changed during those tests.
+- The current backend's `/api/health` endpoint recently reported MongoDB as
+  connected. A separate fresh startup attempt on an ephemeral port reported a
+  TLS handshake error while connecting to Atlas; this indicates a network or
+  Atlas access condition may vary between processes/environments.
+- The most recent sign-in API probe returned HTTP 429 with the 10-per-15-minute
+  login limit exhausted and a `Retry-After` header. That response occurs before
+  credentials are checked, so it does not confirm whether the supplied
+  password is correct.
+
+## 11. Work still needed and cautions
+
+1. Configure Cloudinary and test real private upload, download, Doctor access,
+   and external-link document delivery.
+2. Complete Patient account/profile acceptance testing with a synthetic
+   account.
+3. After the sign-in cooldown expires, test one intended login attempt. Do not
+   repeatedly retry during the cooldown; credentials have not been verified
+   in the latest rate-limited request.
+4. Investigate the fresh-process Atlas TLS handshake if it recurs. The observed
+   error was `ERR_SSL_TLSV1_ALERT_INTERNAL_ERROR`; the evidence does not by
+   itself prove that an Atlas IP access-list rule is the cause. Do not disable
+   TLS verification to work around it.
+5. Complete broader browser acceptance, accessibility, privacy, and security
+   testing before describing the entire FYP as production-ready.
+6. The repository has pre-existing tracked deletions under
+   `HealthCareSystemBackEnd/node_modules`; they were not restored as part of
+   this documentation update.
