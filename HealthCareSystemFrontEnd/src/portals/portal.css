@@ -1396,6 +1396,31 @@
   font-size: 13px;
 }
 
+.portal-pagination {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: .9rem 1rem;
+  border: 1px solid var(--portal-border, #dce5ef);
+  border-radius: 14px;
+  background: #fff;
+  color: #526174;
+  font-size: .9rem;
+}
+
+.portal-pagination > div {
+  display: flex;
+  gap: .5rem;
+}
+
+@media (max-width: 520px) {
+  .portal-pagination {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+}
+
 .admin-pagination > div {
   display: flex;
   gap: 8px;

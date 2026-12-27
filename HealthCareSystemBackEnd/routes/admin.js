@@ -11,6 +11,7 @@ const PatientAccessPermission = require("../models/PatientAccessPermission");
 const SecureShareLink = require("../models/SecureShareLink");
 const { authenticate, authorize } = require("../middleware/auth");
 const { isValidPhoneNumber } = require("../utils/phoneNumber");
+const { auditAction } = require("../services/audit");
 
 const router = express.Router();
 router.use(authenticate, authorize("ADMIN"));
@@ -349,9 +350,34 @@ router.delete("/patients/:id", async (req, res, next) => {
   }
 });
 
+router.post("/users/:id/reset-password", async (req, res, next) => {
+  try {
+    const input = z.object({ temporaryPassword: z.string().min(12).max(128) }).parse(req.body);
+    if (!mongoose.isValidObjectId(req.params.id)) return res.status(404).json({ message: "Account not found" });
+    const passwordHash = await bcrypt.hash(input.temporaryPassword, 12);
+    const user = await User.findOneAndUpdate(
+      { _id: req.params.id, role: { $in: ["DOCTOR", "PATIENT"] }, hospitalId: req.user.hospitalId },
+      { $set: { passwordHash, mustChangePassword: true }, $inc: { sessionVersion: 1 } },
+      { returnDocument: "after", runValidators: true }
+    ).select("_id role");
+    if (!user) return res.status(404).json({ message: "Account not found" });
+    await auditAction({
+      actorId: req.user.id,
+      hospitalId: req.user.hospitalId,
+      action: "ACCOUNT_PASSWORD_RESET",
+      resourceType: "User",
+      resourceId: user._id,
+    });
+    return res.json({ message: "Temporary password set; the user must change it at next sign-in." });
+  } catch (error) {
+    if (error instanceof z.ZodError) return res.status(400).json({ message: "Temporary password must be 12 to 128 characters" });
+    return next(error);
+  }
+});
+
 router.put("/emergency", async (req, res, next) => {
   try {
-    const data = z.object({ name: z.string().trim().min(2), emergencyNumber: z.string().trim().min(3) }).parse(req.body);
+    const data = z.object({ name: z.string().trim().min(2), emergencyNumber: z.string().trim().min(3).max(40).refine(isValidPhoneNumber) }).parse(req.body);
     const hospital = req.user.hospitalId
       ? await Hospital.findByIdAndUpdate(req.user.hospitalId, data, { returnDocument: "after", upsert: true })
       : await Hospital.create(data);

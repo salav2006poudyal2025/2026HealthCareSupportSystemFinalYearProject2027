@@ -54,7 +54,7 @@ describe('DoctorPortal clinical updates', () => {
     expect(await screen.findByText(/No authorized patients available/i)).toBeInTheDocument()
   })
 
-  it('submits a clinical update for the selected authorized Patient', async () => {
+  it('submits structured clinical notes for the selected authorized Patient', async () => {
     api.get.mockImplementation((path) => {
       if (path === '/doctor/patients') {
         return Promise.resolve({
@@ -70,12 +70,16 @@ describe('DoctorPortal clinical updates', () => {
     await screen.findByRole('option', { name: 'Alex Patient' })
 
     fireEvent.change(screen.getByLabelText('Authorized Patient'), { target: { value: 'patient-1' } })
-    fireEvent.change(screen.getByLabelText('Consultation summary / follow-up'), { target: { value: 'Continue medication and follow up in one week.' } })
+    fireEvent.change(screen.getByLabelText('Clinical note'), { target: { value: 'Follow up in one week.' } })
+    fireEvent.change(screen.getByLabelText('Result summary'), { target: { value: 'Results are stable.' } })
+    fireEvent.change(screen.getByLabelText('Text prescription'), { target: { value: 'Take one tablet daily.' } })
     fireEvent.click(screen.getByRole('button', { name: 'Save and notify Patient' }))
 
     await waitFor(() => {
       expect(api.post).toHaveBeenCalledWith('/doctor/patients/patient-1/clinical-updates', {
-        content: 'Continue medication and follow up in one week.',
+        note: 'Follow up in one week.',
+        resultSummary: 'Results are stable.',
+        prescription: 'Take one tablet daily.',
       })
     })
   })

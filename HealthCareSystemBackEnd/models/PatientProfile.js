@@ -11,6 +11,7 @@ const patientProfileSchema = new mongoose.Schema(
     bloodGroup: { type: String, trim: true },
     allergies: [{ type: String, trim: true }],
     medications: [{ type: String, trim: true }],
+    symptoms: [{ type: String, trim: true }],
     chronicConditions: [{ type: String, trim: true }],
   },
   { timestamps: true }

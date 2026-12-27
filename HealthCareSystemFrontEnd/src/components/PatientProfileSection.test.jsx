@@ -8,6 +8,7 @@ const profile = {
   phone: '555-0100',
   allergies: ['TEST allergy'],
   medications: [],
+  symptoms: ['TEST recurring cough'],
   chronicConditions: [],
 }
 
@@ -18,6 +19,7 @@ describe('PatientProfileSection', () => {
     expect(screen.getByText('TEST Patient')).toBeInTheDocument()
     expect(screen.getByText('test.patient@example.test')).toBeInTheDocument()
     expect(screen.getByText('TEST allergy')).toBeInTheDocument()
+    expect(screen.getByText('TEST recurring cough')).toBeInTheDocument()
     expect(screen.queryByLabelText('Full name')).not.toBeInTheDocument()
   })
 

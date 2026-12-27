@@ -9,6 +9,7 @@ import { PageHeader, StatusBadge } from '../components/UI'
 import EmergencyCallAction from '../components/EmergencyCallAction'
 import PatientProfileSection from '../components/PatientProfileSection'
 import PatientDoctorFinder from '../components/PatientDoctorFinder'
+import PaginatedItems from '../components/PaginatedItems'
 
 const sections = ['Dashboard', 'My Profile', 'AI Health Assistant', 'Medical Records', 'Find Doctors', 'My Appointments', 'Clinical Updates', 'Emergency']
 const weekdays = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday']
@@ -129,6 +130,7 @@ export default function PatientPortal() {
         dateOfBirth: date,
         allergies: list(values.allergies || ''),
         medications: list(values.medications || ''),
+        symptoms: list(values.symptoms || ''),
         chronicConditions: list(values.chronicConditions || ''),
       })
       setProfile(data)
@@ -531,8 +533,27 @@ export default function PatientPortal() {
                   <h3>Next steps</h3><ul>{triage.nextSteps.map((step, index) => <li key={`${step}-${index}`}>{step}</li>)}</ul>
                   <h3>Warning signs</h3><ul>{triage.warningSigns.map((warning, index) => <li key={`${warning}-${index}`}>{warning}</li>)}</ul>
                   {triage.followUpQuestions?.length > 0 && <><h3>Follow-up questions</h3><ul>{triage.followUpQuestions.map((question, index) => <li key={`${question}-${index}`}>{question}</li>)}</ul></>}
-                  {triage.recommendation === 'DOCTOR_CONSULTATION' && <p>{doctors.length ? 'See Find Doctors to request an appointment.' : 'Doctor Not Found'}</p>}
-                  {triage.recommendation === 'IMMEDIATE_HOSPITAL_CARE' && <button className="button button-primary" onClick={() => setSection('Emergency')} type="button">Open emergency actions</button>}
+                  {triage.recommendation === 'NEARBY_PHARMACY_VISIT' && (
+                    <button className="button button-primary" disabled={busy} onClick={() => { setSection('Emergency'); void findNearby('pharmacy') }} type="button">Find nearby pharmacies</button>
+                  )}
+                  {triage.recommendation === 'DOCTOR_CONSULTATION' && (
+                    <div className="triage-doctor-results">
+                      <h3>Doctors in your hospital</h3>
+                      {doctors.length ? doctors.map((doctor) => (
+                        <div className="portal-list-row" key={doctor.id}>
+                          <span><strong>{doctor.name}</strong><small>{doctor.specialty || 'Specialization not listed'} · {doctor.department || 'Department not listed'}</small></span>
+                          <button className="button button-soft" onClick={() => { setAppointmentDoctorId(doctor.id); setSection('My Appointments') }} type="button">Request appointment</button>
+                        </div>
+                      )) : <p className="portal-empty">Doctor Not Found</p>}
+                    </div>
+                  )}
+                  {triage.recommendation === 'IMMEDIATE_HOSPITAL_CARE' && (
+                    <div className="portal-stack triage-emergency-actions">
+                      <h3>SOS emergency choices</h3>
+                      <EmergencyCallAction emergency={emergency} status={emergencyStatus} />
+                      <button className="button button-emergency" disabled={busy} onClick={() => { setSection('Emergency'); void findNearby('hospital') }} type="button">Find hospitals using my location</button>
+                    </div>
+                  )}
                 </article>
               )}
             </div>
@@ -546,7 +567,7 @@ export default function PatientPortal() {
                 <small>Maximum 15 MB. Documents are stored privately and are not analyzed by AI.</small>
                 <button className="button button-primary" type="submit" disabled={busy}>{busy ? 'Uploading…' : 'Upload document'}</button>
               </form>
-              {documents.map((document) => (
+              <PaginatedItems items={documents} ariaLabel="Medical record pages" renderItem={(document) => (
                 <article className="portal-card portal-list-row" key={document.id}>
                   <div><strong>{document.originalName}</strong><small>{new Date(document.createdAt).toLocaleString()} · {Math.ceil(document.bytes / 1024)} KB</small></div>
                   <button className="button button-soft" onClick={() => downloadDocument(document.id)} type="button">View / download</button>
@@ -558,7 +579,7 @@ export default function PatientPortal() {
                   {(documentShares[document.id] || []).map((share) => <button className="text-button" key={share.id} onClick={() => revokeDocumentShare(document.id, share.doctorId?.id)} type="button">Revoke {share.doctorId?.name || 'Doctor'}</button>)}
                   <button className="button button-outline" onClick={() => archiveDocument(document.id)} type="button">Archive</button>
                 </article>
-              ))}
+              )} />
               {!documents.length && <p className="portal-empty">No records uploaded yet.</p>}
               <form className="portal-form portal-card" onSubmit={submitShareLink}>
                 <h2>External secure link</h2>
@@ -594,7 +615,7 @@ export default function PatientPortal() {
                 <label>Notes<textarea name="patientNotes" minLength="3" maxLength="1500" required /></label>
                 <button className="button button-primary" type="submit">Send request</button>
               </form>
-              {appointments.map((appointment) => (
+              <PaginatedItems items={appointments} ariaLabel="Appointment pages" renderItem={(appointment) => (
                 <article className="portal-card" key={appointment.id}>
                   <h3>{appointment.doctorId?.name || 'Doctor'}</h3>
                   <StatusBadge tone={appointment.status === 'ACCEPTED' ? 'success' : appointment.status === 'DECLINED' ? 'error' : 'warning'}>{appointment.status}</StatusBadge>
@@ -603,24 +624,27 @@ export default function PatientPortal() {
                   {appointment.responseNote && <p>{appointment.responseNote}</p>}
                   {appointment.requestAgainAfter && <p>You may request again after {new Date(appointment.requestAgainAfter).toLocaleDateString()}.</p>}
                 </article>
-              ))}
+              )} />
               {!appointments.length && <p className="portal-empty">No appointment requests yet.</p>}
             </div>
           )}
 
           {section === 'Clinical Updates' && (
             <div className="portal-stack">
-              {updates.map((update) => (
+              <PaginatedItems items={updates} ariaLabel="Clinical update pages" renderItem={(update) => (
                 <article className="portal-card" key={update.id}>
                   <h2>Update from {update.doctorId?.name || 'Doctor'}</h2>
                   <p>{update.content}</p>
-                  <small>{new Date(update.createdAt).toLocaleString()}</small>
+                  <small>{update.day || new Date(update.createdAt).toLocaleDateString(undefined, { weekday: 'long' })} · {new Date(update.createdAt).toLocaleString()}</small>
+                  {update.note && <p><strong>Clinical note:</strong> {update.note}</p>}
+                  {update.resultSummary && <p><strong>Result summary:</strong> {update.resultSummary}</p>}
+                  {update.prescription && <p><strong>Text prescription:</strong> {update.prescription}</p>}
                   <div className="portal-actions">
                     <button className="button button-soft" onClick={() => setUpdateState(update.id, { bookmarked: !update.bookmarked })} type="button">{update.bookmarked ? 'Remove bookmark' : 'Bookmark'}</button>
                     <button className="button button-outline" onClick={() => setUpdateState(update.id, { hidden: true })} type="button">Hide from my view</button>
                   </div>
                 </article>
-              ))}
+              )} />
               {!updates.length && <p className="portal-empty">No clinical updates have been shared with you.</p>}
             </div>
           )}
@@ -655,7 +679,7 @@ export default function PatientPortal() {
                 </MapContainer>
               )}
               {location && !places.length && <p className="portal-empty">No nearby facilities were returned by OpenStreetMap.</p>}
-              {places.map((place) => (
+              <PaginatedItems items={places} ariaLabel="Nearby facility pages" renderItem={(place) => (
                 <article className="portal-card portal-list-row" key={`${place.type}-${place.id}`}>
                   <span>
                     {place.name} · {place.type}
@@ -663,7 +687,7 @@ export default function PatientPortal() {
                   </span>
                   <a href={`https://www.openstreetmap.org/?mlat=${place.latitude}&mlon=${place.longitude}#map=17/${place.latitude}/${place.longitude}`} target="_blank" rel="noreferrer">Directions</a>
                 </article>
-              ))}
+              )} />
             </div>
           )}
     </AppShell>

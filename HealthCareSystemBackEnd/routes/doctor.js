@@ -105,6 +105,13 @@ router.get("/patients/:patientId/profile", async (req, res, next) => {
       hospitalId: req.user.hospitalId,
     }).populate("patientId", "name email");
     if (!profile) return res.status(404).json({ message: "Patient profile not found" });
+    await auditAction({
+      actorId: req.user.id,
+      hospitalId: req.user.hospitalId,
+      action: "PATIENT_PROFILE_ACCESSED",
+      resourceType: "PatientProfile",
+      resourceId: profile._id,
+    });
     return res.json(profile);
   } catch (error) {
     return next(error);
@@ -160,7 +167,7 @@ router.patch("/appointments/:id/respond", async (req, res, next) => {
           respondedAt: new Date(),
         },
       },
-      { new: true, runValidators: true }
+      { returnDocument: "after", runValidators: true }
     );
     if (!appointment) return res.status(404).json({ message: "Pending appointment not found" });
 
@@ -187,7 +194,14 @@ router.patch("/appointments/:id/respond", async (req, res, next) => {
 
 router.post("/patients/:patientId/clinical-updates", async (req, res, next) => {
   try {
-    const input = z.object({ content: z.string().trim().min(3).max(5000) }).parse(req.body);
+    const input = z.object({
+      content: z.string().trim().max(5000).optional().default(""),
+      note: z.string().trim().max(5000).optional().default(""),
+      resultSummary: z.string().trim().max(5000).optional().default(""),
+      prescription: z.string().trim().max(5000).optional().default(""),
+    }).refine((data) => [data.content, data.note, data.resultSummary, data.prescription].some((value) => value.trim().length >= 3), {
+      message: "Add a note, result summary, or text prescription",
+    }).parse(req.body);
     if (!(await hasProfilePermission(req.user, req.params.patientId))) {
       return res.status(403).json({ message: "Patient profile access was not granted" });
     }
@@ -195,7 +209,14 @@ router.post("/patients/:patientId/clinical-updates", async (req, res, next) => {
       doctorId: req.user.id,
       patientId: req.params.patientId,
       hospitalId: req.user.hospitalId,
-      content: input.content,
+      content: input.content || [
+        input.note && `Clinical note: ${input.note}`,
+        input.resultSummary && `Result summary: ${input.resultSummary}`,
+        input.prescription && `Text prescription: ${input.prescription}`,
+      ].filter(Boolean).join("\n\n"),
+      note: input.note,
+      resultSummary: input.resultSummary,
+      prescription: input.prescription,
       day: ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"][new Date().getDay()],
     });
     await notifyUser(

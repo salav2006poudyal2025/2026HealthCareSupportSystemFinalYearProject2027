@@ -19,6 +19,9 @@ async function authenticate(req, res, next) {
     if (!user || !user.active) {
       return res.status(401).json({ message: "Account is unavailable" });
     }
+    if ((payload.sessionVersion || 0) !== (user.sessionVersion || 0)) {
+      return res.status(401).json({ message: "Session is no longer valid; sign in again" });
+    }
     if (user.mustChangePassword && !(req.baseUrl === "/api/auth" && req.path === "/change-password")) {
       return res.status(403).json({ message: "Change your temporary password before continuing" });
     }

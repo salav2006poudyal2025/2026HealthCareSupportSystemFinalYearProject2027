@@ -93,7 +93,7 @@ patientRouter.delete("/:id", async (req, res, next) => {
     const link = await SecureShareLink.findOneAndUpdate(
       { _id: req.params.id, patientId: req.user.id, revokedAt: null },
       { $set: { revokedAt: new Date() } },
-      { new: true }
+      { returnDocument: "after" }
     );
     if (!link) return res.status(404).json({ message: "Active share link not found" });
     await auditAction({

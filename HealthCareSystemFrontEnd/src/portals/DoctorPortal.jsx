@@ -4,6 +4,7 @@ import NotificationCenter from './NotificationCenter'
 import { openPrivateDocument, signOut, usePortalGuard } from './portalUtils'
 import { AppShell } from '../components/AppShell'
 import { PageHeader, StatusBadge } from '../components/UI'
+import PaginatedItems from '../components/PaginatedItems'
 
 const sections = ['Dashboard', 'Shared Patients', 'Appointments', 'Clinical Updates', 'Shared Documents']
 
@@ -71,15 +72,19 @@ export default function DoctorPortal() {
     if (busy) return
     const form = event.currentTarget
     const values = Object.fromEntries(new FormData(form))
-    if (!values.patientId || values.content.trim().length < 3) {
-      setError('Choose an authorized Patient and enter at least 3 characters.')
+    if (!values.patientId || ![values.note, values.resultSummary, values.prescription].some((value) => value?.trim().length >= 3)) {
+      setError('Choose an authorized Patient and add a note, result summary, or text prescription.')
       return
     }
     setBusy(true)
     setError('')
     setNotice('')
     try {
-      await api.post(`/doctor/patients/${values.patientId}/clinical-updates`, { content: values.content })
+      await api.post(`/doctor/patients/${values.patientId}/clinical-updates`, {
+        note: values.note || '',
+        resultSummary: values.resultSummary || '',
+        prescription: values.prescription || '',
+      })
       setNotice('Clinical update saved and Patient notified.')
       form.reset()
     } catch (requestError) {
@@ -145,7 +150,7 @@ export default function DoctorPortal() {
 
           {section === 'Shared Patients' && (
             <div className="portal-grid">
-              {patients.map((profile) => (
+              <PaginatedItems items={patients} ariaLabel="Shared patient pages" renderItem={(profile) => (
                 <article className="portal-card" key={profile.patientId?.id}>
                   <h2>{profile.patientId?.name || 'Patient'}</h2>
                   <p>Only information covered by the Patient's active profile permission is shown.</p>
@@ -155,18 +160,19 @@ export default function DoctorPortal() {
                       <p>Blood group: {selectedProfile.bloodGroup || 'Not provided'}</p>
                       <p>Allergies: {(selectedProfile.allergies || []).join(', ') || 'None recorded'}</p>
                       <p>Medications: {(selectedProfile.medications || []).join(', ') || 'None recorded'}</p>
+                  <p>Symptoms: {(selectedProfile.symptoms || []).join(', ') || 'None recorded'}</p>
                       <p>Conditions: {(selectedProfile.chronicConditions || []).join(', ') || 'None recorded'}</p>
                     </div>
                   )}
                 </article>
-              ))}
+              )} />
               {!patients.length && <p className="portal-empty">No authorized patients available. Patients must grant profile access before you can create clinical updates.</p>}
             </div>
           )}
 
           {section === 'Appointments' && (
             <div className="portal-stack">
-              {appointments.map((appointment) => (
+              <PaginatedItems items={appointments} ariaLabel="Doctor appointment pages" renderItem={(appointment) => (
                 <form className="portal-card portal-form" key={appointment.id} onSubmit={(event) => event.preventDefault()}>
                   <h2>{appointment.patientId?.name || 'Patient'}</h2>
                   <StatusBadge tone={appointment.status === 'ACCEPTED' ? 'success' : appointment.status === 'DECLINED' ? 'error' : 'warning'}>{appointment.status}</StatusBadge>
@@ -193,7 +199,7 @@ export default function DoctorPortal() {
                   {appointment.responseNote && <p>{appointment.responseNote}</p>}
                   {appointment.requestAgainAfter && <p>Patient may request again after {new Date(appointment.requestAgainAfter).toLocaleDateString()}.</p>}
                 </form>
-              ))}
+              )} />
               {!appointments.length && <p className="portal-empty">No appointment requests.</p>}
             </div>
           )}
@@ -203,7 +209,9 @@ export default function DoctorPortal() {
               <form className="portal-form portal-card" onSubmit={submitClinicalUpdate}>
                 <h2>Write a clinical update</h2>
                 <label>Authorized Patient<select name="patientId" required defaultValue=""><option value="">Choose Patient</option>{patients.map((profile) => <option key={profile.patientId?.id || profile.patientId?._id} value={profile.patientId?.id || profile.patientId?._id}>{profile.patientId?.name || 'Patient'}</option>)}</select></label>
-                <label>Consultation summary / follow-up<textarea name="content" minLength="3" maxLength="5000" required /></label>
+                <label>Clinical note<textarea name="note" maxLength="5000" /></label>
+                <label>Result summary<textarea name="resultSummary" maxLength="5000" /></label>
+                <label>Text prescription<textarea name="prescription" maxLength="5000" /></label>
                 {!patients.length && <p className="portal-empty">No authorized patients available. Patients must grant profile access before you can create clinical updates.</p>}
                 <button className="button button-primary" type="submit" disabled={busy || !patients.length}>{busy ? 'Saving…' : 'Save and notify Patient'}</button>
               </form>
@@ -212,12 +220,12 @@ export default function DoctorPortal() {
 
           {section === 'Shared Documents' && (
             <div className="portal-stack">
-              {documents.map((document) => (
+              <PaginatedItems items={documents} ariaLabel="Shared document pages" renderItem={(document) => (
                 <article className="portal-card portal-list-row" key={document.id}>
                   <div><strong>{document.originalName}</strong><small>{new Date(document.createdAt).toLocaleString()}</small></div>
                   <button className="button button-primary" onClick={() => download(document.id)} type="button">Preview / download</button>
                 </article>
-              ))}
+              )} />
               {!documents.length && <p className="portal-empty">No active documents have been shared with you.</p>}
             </div>
           )}

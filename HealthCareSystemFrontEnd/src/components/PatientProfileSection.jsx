@@ -27,6 +27,7 @@ export default function PatientProfileSection({ profile, busy, onSave }) {
     ['Blood group', profile.bloodGroup],
     ['Allergies', profileValue(profile.allergies)],
     ['Current medications', profileValue(profile.medications)],
+    ['Symptoms', profileValue(profile.symptoms)],
     ['Chronic conditions', profileValue(profile.chronicConditions)],
   ]
 
@@ -75,6 +76,7 @@ export default function PatientProfileSection({ profile, busy, onSave }) {
       <label>Blood group<input name="bloodGroup" maxLength="10" defaultValue={profile.bloodGroup || ''} /></label>
       <label>Allergies (comma separated)<textarea name="allergies" maxLength="3029" defaultValue={(profile.allergies || []).join(', ')} /></label>
       <label>Current medications (comma separated)<textarea name="medications" maxLength="3029" defaultValue={(profile.medications || []).join(', ')} /></label>
+      <label>Symptoms (comma separated)<textarea name="symptoms" maxLength="4529" defaultValue={(profile.symptoms || []).join(', ')} /></label>
       <label>Chronic conditions (comma separated)<textarea name="chronicConditions" maxLength="3029" defaultValue={(profile.chronicConditions || []).join(', ')} /></label>
       <div className="patient-profile-actions">
         <button className="button button-primary" disabled={busy} type="submit">{busy ? 'Saving…' : 'Save profile'}</button>

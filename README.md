@@ -202,15 +202,17 @@ credentials in a `VITE_*` variable.
 
 ### Implemented in source
 
-- Role-aware login, protected portals, first-login password change, active
-  account checks, and Admin-created Doctor/Patient accounts.
+- Role-aware login, Admin-issued Doctor usernames, protected portals,
+  first-login password change, active account checks, and Admin-created
+  Doctor/Patient accounts. Admin password resets invalidate active sessions.
 - Admin management for Doctors, Patients, Departments, and hospital emergency
   contacts.
-- Patient profiles, separately controlled profile/document permissions,
+- Patient profiles (including saved symptoms, allergies, and medications),
+  separately controlled profile/document permissions,
   appointment requests, clinical updates, notifications, and emergency
   lookup.
 - Doctor appointment responses, authorized Patient profile views, and clinical
-  updates.
+  updates with separate note, result-summary, and text-prescription fields.
 - Real Cloudinary authentication, synthetic PDF/PNG private upload, Patient
   download, Doctor sharing/revocation, external link access/revocation, and
   archive cleanup have been executed against the configured Cloudinary and
@@ -220,10 +222,12 @@ credentials in a `VITE_*` variable.
 
 ### Validation and remaining work
 
-- **Verified in this change:** frontend `npm run lint` and `npm run build`
-  pass after the frontend entry/page split; `node --check` passes for all 27
-  backend application JavaScript files; `npm audit` and `npm audit --omit=dev`
-  report zero vulnerabilities after the nodemon pin; `git diff --check` passes.
+- **Verified in this change:** backend `npm test` passes 16 tests, including
+  emergency escalation, Doctor username login, Admin password reset scope,
+  stale-session rejection, migration idempotency, and cross-hospital profile
+  denial. Frontend tests, lint, and production build pass. Live synthetic tests
+  cover profile, appointments, clinical updates, emergency contacts, PDF/PNG
+  storage, sharing/expiry, session reset, and audit records.
 - **Previously reported synthetic checks (not rerun here):** schema-valid
   symptom triage; appointment request/response and notification flow; generic
   coordinate facility lookup; Doctor lifecycle and role denial; profile access
@@ -232,23 +236,22 @@ credentials in a `VITE_*` variable.
   assigned-Doctor guard and reactivation; emergency-contact primary and
   deactivation rules. Prior browser checks covered form validation,
   authorization, reload persistence, and Admin Department/Doctor lifecycle.
-- Those external-service integration checks are historical reports, not a
-  claim that they were repeated by this documentation/refactoring change. The
-  backend package currently has no test script or checked-in automated test
-  suite.
+- These checks do not replace a complete database-backed end-to-end suite for
+  every role workflow.
 - The previous report also noted a transient Atlas TLS handshake failure in a
   fresh process. Its cause was not established; investigate if it recurs and
   do not disable TLS verification as a workaround.
 - Cloudinary live integration is verified with synthetic accounts and files;
   continue to use synthetic test data and do not upload real medical records.
-- Complete Patient account/profile acceptance testing and Doctor appointment
-  decline cases with synthetic accounts.
+- Synthetic live checks cover Patient profile persistence, appointment decline,
+  clinical updates, contact lookup, private files, and password reset. Browser
+  acceptance and appointment acceptance-path tests remain outstanding.
 - Configure Groq only after deciding whether symptom/profile data may be sent
   to that external provider; complete privacy and failure-path testing.
 - Complete broad browser acceptance, accessibility, authorization, privacy,
   and security testing before any production use.
 - Consider splitting the large role views into smaller feature components,
-  adding automated backend tests, and reviewing the tracked backend
+  expanding automated backend coverage, and reviewing the tracked backend
   `node_modules` files.
 - Because backend `node_modules` is currently tracked, review `git status`
   after reinstalling backend dependencies; a separate change should untrack
@@ -277,33 +280,37 @@ credentials in a `VITE_*` variable.
 
 | Feature | Frontend | Backend | Testing status | Remaining work |
 |---|---|---|---|---|
-| Admin-created Doctor and Patient accounts | `VERIFIED COMPLETE` | `VERIFIED COMPLETE` | `IMPLEMENTED BUT UNVERIFIED` | Add live database end-to-end account tests |
-| Role-based login and password change | `VERIFIED COMPLETE` | `VERIFIED COMPLETE` | `VERIFIED COMPLETE` | Component test for mismatch; database login test |
-| Patient profile, allergies, medications | `VERIFIED COMPLETE` | `VERIFIED COMPLETE` | `IMPLEMENTED BUT UNVERIFIED` | Database persistence/browser acceptance |
-| Groq symptom triage | `VERIFIED COMPLETE` | `VERIFIED COMPLETE` | `IMPLEMENTED BUT UNVERIFIED` | Synthetic/provider tests; clinician review |
-| Exactly four triage recommendations | `VERIFIED COMPLETE` | `VERIFIED COMPLETE` | `IMPLEMENTED BUT UNVERIFIED` | Add automated response fixtures |
-| Medical PDF/image upload | `VERIFIED COMPLETE` | `VERIFIED COMPLETE` | `VERIFIED COMPLETE` | Real Cloudinary live synthetic test passed |
-| Document viewing, sharing, revocation | `VERIFIED COMPLETE` | `VERIFIED COMPLETE` | `VERIFIED COMPLETE` | Real Cloudinary live synthetic test passed |
-| External expiring secure links | `VERIFIED COMPLETE` | `VERIFIED COMPLETE` | `IMPLEMENTED BUT UNVERIFIED` | Browser and expiry test |
-| Appointment requests | `VERIFIED COMPLETE` | `VERIFIED COMPLETE` | `IMPLEMENTED BUT UNVERIFIED` | Live database workflow test |
-| Doctor accept/decline with guidance | `VERIFIED COMPLETE` | `VERIFIED COMPLETE` | `IMPLEMENTED BUT UNVERIFIED` | Live database workflow test |
-| Clinical updates, bookmark, hide | `VERIFIED COMPLETE` | `VERIFIED COMPLETE` | `IMPLEMENTED BUT UNVERIFIED` | Live permission/revocation test |
-| Profile/document permission revocation | `VERIFIED COMPLETE` | `VERIFIED COMPLETE` | `IMPLEMENTED BUT UNVERIFIED` | Direct unauthorized API test |
-| Doctor, Patient, Department management | `VERIFIED COMPLETE` | `VERIFIED COMPLETE` | `IMPLEMENTED BUT UNVERIFIED` | Browser lifecycle tests |
-| Emergency contacts and Emergency page | `VERIFIED COMPLETE` | `VERIFIED COMPLETE` | `IMPLEMENTED BUT UNVERIFIED` | Live map and geolocation browser test |
-| Nearby pharmacy/hospital lookup | `VERIFIED COMPLETE` | `VERIFIED COMPLETE` | `IMPLEMENTED BUT UNVERIFIED` | Real external API test |
-| Manual location fallback | `VERIFIED COMPLETE` | `VERIFIED COMPLETE` | `IMPLEMENTED BUT UNVERIFIED` | Browser location-denied test |
-| Socket.IO notifications | `VERIFIED COMPLETE` | `VERIFIED COMPLETE` | `IMPLEMENTED BUT UNVERIFIED` | Live reconnection test |
+| Admin-created Doctor and Patient accounts | `VERIFIED COMPLETE` | `VERIFIED COMPLETE` | `PARTIAL` | Synthetic accounts and reset flow passed; full create/edit/remove lifecycle is not covered |
+| Role login, Doctor username, Admin password reset | `IMPLEMENTED` | `IMPLEMENTED` | `PARTIAL` | API reset, stale-session rejection, and forced password change passed; browser flow remains |
+| Patient profile, symptoms, allergies, medications | `IMPLEMENTED` | `IMPLEMENTED` | `VERIFIED COMPLETE` | Synthetic live persistence and authorized profile access passed |
+| Groq symptom triage | `IMPLEMENTED` | `IMPLEMENTED` | `PARTIAL` | One synthetic live request returned valid category/steps; full response safety review and clinician review remain |
+| Four triage categories and fixed emergency escalation | `IMPLEMENTED` | `VERIFIED COMPLETE` | `PARTIAL` | Fixed red-flag path and one live non-emergency result passed; every warning phrase/provider failure combination remains untested |
+| Medical PDF/image upload | `VERIFIED COMPLETE` | `VERIFIED COMPLETE` | `VERIFIED COMPLETE` | Live synthetic PDF/PNG workflow passed |
+| Document viewing, sharing, revocation | `VERIFIED COMPLETE` | `VERIFIED COMPLETE` | `VERIFIED COMPLETE` | Live authorized and revoked access checks passed |
+| External expiring secure links | `VERIFIED COMPLETE` | `VERIFIED COMPLETE` | `VERIFIED COMPLETE` | Synthetic verification, file download, revocation, and expiry rejection passed |
+| Appointment requests | `VERIFIED COMPLETE` | `VERIFIED COMPLETE` | `PARTIAL` | Request, date/day validation, and decline passed; acceptance/browser status flow remains |
+| Doctor accept/decline with guidance | `VERIFIED COMPLETE` | `VERIFIED COMPLETE` | `PARTIAL` | Decline reason and re-request date passed; acceptance and optional guidance remain untested |
+| Clinical updates, bookmark, hide | `VERIFIED COMPLETE` | `VERIFIED COMPLETE` | `PARTIAL` | Structured update and hide passed; bookmark behavior remains untested live |
+| Profile/document permission revocation | `VERIFIED COMPLETE` | `VERIFIED COMPLETE` | `VERIFIED COMPLETE` | Revoked profile/document access and unshared file denial passed |
+| Doctor, Patient, Department management and password reset | `IMPLEMENTED` | `IMPLEMENTED` | `PARTIAL` | Doctor/Department edits and reset passed; complete account lifecycle and browser flow remain |
+| Emergency contacts and Emergency page | `VERIFIED COMPLETE` | `VERIFIED COMPLETE` | `PARTIAL` | Emergency contact CRUD and SOS number lookup passed; browser map and location-denied flow remain |
+| Nearby pharmacy/hospital lookup | `VERIFIED COMPLETE` | `VERIFIED COMPLETE` | `PARTIAL` | Live OpenStreetMap request passed; non-empty results and browser rendering were not asserted |
+| Manual location fallback | `VERIFIED COMPLETE` | `VERIFIED COMPLETE` | `IMPLEMENTED BUT UNVERIFIED` | Browser location-denied flow not exercised |
+| Socket.IO notifications | `VERIFIED COMPLETE` | `VERIFIED COMPLETE` | `PARTIAL` | Appointment notifications passed through API workflow; live socket delivery/reconnect not tested |
+| Audit events | `IMPLEMENTED` | `VERIFIED COMPLETE` | `VERIFIED COMPLETE` | Synthetic view/share/revoke/hide audit rows verified |
+| Migration and production HTTPS guard | `IMPLEMENTED` | `IMPLEMENTED` | `PARTIAL` | Migration and HTTPS logic syntax/unit reviewed; migration not applied and proxy deployment not tested |
 
-Status meanings: `VERIFIED COMPLETE` means source and executed checks support the
-claim; `IMPLEMENTED BUT UNVERIFIED` means code exists but live end-to-end evidence
-is unavailable; `BLOCKED` means credentials or external access are required.
+Status meanings: `VERIFIED COMPLETE` means the named behavior passed the stated
+test; `IMPLEMENTED` means code is present; `PARTIAL` means only some layers or
+failure paths were tested; `BLOCKED` means credentials or external access are
+required.
 
 ## Verification commands
 
 ```powershell
 Set-Location .\HealthCareSystemBackEnd
 npm test
+npm run migrate
 npm audit
 npm audit --omit=dev
 
@@ -320,3 +327,6 @@ synthetic live document workflow:
 Set-Location .\HealthCareSystemBackEnd
 npm run cloudinary:live
 ```
+
+The migration runner applies idempotent, additive schema changes to the
+configured MongoDB database. Review the target `MONGODB_URI` before running it.

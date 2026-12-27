@@ -13,8 +13,11 @@ export default function AuthPage({ role }) {
   const [error, setError] = useState('')
   const [mustChangePassword, setMustChangePassword] = useState(false)
   const roleName = role.name
+  const identifierLabel = role.key === 'doctor' ? 'Username' : 'Email address'
   const signInSchema = z.object({
-    email: z.string().trim().email('Enter a valid email address'),
+    identifier: role.key === 'doctor'
+      ? z.string().trim().min(3, 'Enter your Doctor username').max(30).regex(/^[A-Za-z0-9_.-]+$/, 'Enter a valid Doctor username')
+      : z.string().trim().email('Enter a valid email address'),
     password: z.string().min(8, 'Password must be at least 8 characters'),
   })
   const passwordSchema = z.object({
@@ -53,9 +56,9 @@ export default function AuthPage({ role }) {
       if (axios.isAxiosError(requestError) && !requestError.response) {
         setError('Unable to connect to the healthcare server. Check that the backend is running and try again.')
       } else if (requestError.response?.status === 400) {
-        setError('Enter a valid email address and password.')
+        setError(`Enter a valid ${identifierLabel.toLowerCase()} and password.`)
       } else if (requestError.response?.status === 401 || requestError.response?.status === 403) {
-        setError('The email or password is incorrect, or this account does not have access to this portal.')
+        setError(`The ${identifierLabel.toLowerCase()} or password is incorrect, or this account does not have access to this portal.`)
       } else if (requestError.response?.status === 429) {
         const retryAfter = Number(requestError.response.headers?.['retry-after'])
         const waitMessage = Number.isFinite(retryAfter) && retryAfter > 0
@@ -87,7 +90,8 @@ export default function AuthPage({ role }) {
     }
     setLoading(true)
     try {
-      await api.post('/auth/change-password', { currentPassword, newPassword })
+      const { data } = await api.post('/auth/change-password', { currentPassword, newPassword })
+      if (data.token) sessionStorage.setItem('healthcare-token', data.token)
       window.location.assign(`/${role.key}/dashboard`)
     } catch (requestError) {
       setError(requestError.response?.data?.message || 'Password change could not be completed. Check the backend connection and try again.')
@@ -136,7 +140,7 @@ export default function AuthPage({ role }) {
           ) : (
             <>
               <form className="auth-form" onSubmit={handleSubmit(submitSignIn)}>
-                <div className="form-field"><label htmlFor="email">Email address</label><input id="email" {...register('email')} type="email" autoComplete="username" placeholder="you@example.com" required /></div>
+                <div className="form-field"><label htmlFor="identifier">{identifierLabel}</label><input id="identifier" {...register('identifier')} type={role.key === 'doctor' ? 'text' : 'email'} autoComplete="username" placeholder={role.key === 'doctor' ? 'doctor.username' : 'you@example.com'} required /></div>
                 <div className="form-field">
                   <div className="label-row"><label htmlFor="password">Password</label></div>
                   <div className="password-input"><input id="password" {...register('password')} type={showPassword ? 'text' : 'password'} autoComplete="current-password" placeholder="Your password" minLength={8} required /><button type="button" aria-label={showPassword ? 'Hide password' : 'Show password'} onClick={() => setShowPassword((visible) => !visible)}><Icon name="eye" size={18} /></button></div>

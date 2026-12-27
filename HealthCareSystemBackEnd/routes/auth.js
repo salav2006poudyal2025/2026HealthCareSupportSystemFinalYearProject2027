@@ -19,13 +19,22 @@ router.post("/login", loginLimiter, async (req, res, next) => {
   try {
     const credentials = z
       .object({
-        email: z.string().email().trim().toLowerCase(),
+        identifier: z.string().trim().min(3).max(254).optional(),
+        // Keep email clients compatible while Doctor sign-in moves to the
+        // username assigned by an Admin.
+        email: z.string().trim().min(3).max(254).optional(),
         password: z.string().min(8),
         role: z.enum(["ADMIN", "DOCTOR", "PATIENT"]).optional(),
       })
+      .refine((data) => Boolean(data.identifier || data.email), { path: ["identifier"] })
       .parse(req.body);
 
-    const matches = await User.findByNormalizedEmail(credentials.email).select("+passwordHash").limit(2);
+    const identifier = credentials.identifier || credentials.email;
+    const isEmail = z.string().email().safeParse(identifier).success;
+    const accountQuery = isEmail
+      ? User.findByNormalizedEmail(identifier.toLowerCase())
+      : User.find({ username: identifier.toLowerCase() });
+    const matches = await accountQuery.select("+passwordHash").limit(2);
     const user = matches.length === 1 ? matches[0] : null;
     if (
       !user ||
@@ -36,7 +45,7 @@ router.post("/login", loginLimiter, async (req, res, next) => {
       return res.status(401).json({ message: "Invalid email or password" });
     }
 
-    const token = jwt.sign({ role: user.role }, process.env.JWT_SECRET, {
+    const token = jwt.sign({ role: user.role, sessionVersion: user.sessionVersion || 0 }, process.env.JWT_SECRET, {
       subject: user.id,
       expiresIn: process.env.JWT_EXPIRES_IN || "7d",
     });
@@ -83,8 +92,13 @@ router.post("/change-password", authenticate, async (req, res, next) => {
     }
     user.passwordHash = await bcrypt.hash(data.newPassword, 12);
     user.mustChangePassword = false;
+    user.sessionVersion = (user.sessionVersion || 0) + 1;
     await user.save();
-    return res.json({ message: "Password changed" });
+    const token = jwt.sign({ role: user.role, sessionVersion: user.sessionVersion }, process.env.JWT_SECRET, {
+      subject: user.id,
+      expiresIn: process.env.JWT_EXPIRES_IN || "7d",
+    });
+    return res.json({ message: "Password changed", token });
   } catch (error) {
     if (error instanceof z.ZodError) {
       return res.status(400).json({ message: "Invalid password details" });

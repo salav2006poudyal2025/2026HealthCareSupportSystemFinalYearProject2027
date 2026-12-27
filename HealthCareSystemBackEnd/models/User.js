@@ -15,6 +15,7 @@ const userSchema = new mongoose.Schema(
     phone: { type: String, trim: true, maxlength: 30 },
     active: { type: Boolean, default: true },
     mustChangePassword: { type: Boolean, default: false },
+    sessionVersion: { type: Number, default: 0, min: 0 },
   },
   { timestamps: true }
 );

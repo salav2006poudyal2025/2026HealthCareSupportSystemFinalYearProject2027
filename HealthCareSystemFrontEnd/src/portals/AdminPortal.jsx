@@ -53,6 +53,19 @@ function PatientForm({ busy, onSubmit, onCancel }) {
   )
 }
 
+function PasswordResetForm({ account, busy, onSubmit, onCancel }) {
+  return (
+    <form className="portal-form admin-dialog-form" onSubmit={onSubmit}>
+      <p className="admin-dialog-description">Set a one-time temporary password for {account.name}. Their active sessions will end and they must change it at next sign-in.</p>
+      <label>Temporary password<input name="temporaryPassword" type="password" autoComplete="new-password" minLength="12" maxLength="128" required /></label>
+      <div className="admin-dialog-actions">
+        <button className="button button-primary" disabled={busy} type="submit">{busy ? 'Resetting…' : 'Reset password'}</button>
+        <button className="button button-outline" disabled={busy} onClick={onCancel} type="button">Cancel</button>
+      </div>
+    </form>
+  )
+}
+
 function DepartmentForm({ department, busy, onSubmit, onCancel }) {
   return (
     <form className="portal-form admin-dialog-form" onSubmit={onSubmit}>
@@ -112,6 +125,7 @@ export default function AdminPortal() {
   const [page, setPage] = useState(1)
   const [doctorDialog, setDoctorDialog] = useState(null)
   const [patientDialog, setPatientDialog] = useState(false)
+  const [passwordResetDialog, setPasswordResetDialog] = useState(null)
   const [departmentDialog, setDepartmentDialog] = useState(null)
   const [assignmentDialog, setAssignmentDialog] = useState(null)
   const [assignmentDoctorId, setAssignmentDoctorId] = useState('')
@@ -261,6 +275,25 @@ export default function AdminPortal() {
     }
   }
 
+  async function resetAccountPassword(event) {
+    event.preventDefault()
+    if (busy || !passwordResetDialog) return
+    const temporaryPassword = new FormData(event.currentTarget).get('temporaryPassword')
+    setError('')
+    setNotice('')
+    setBusy(true)
+    try {
+      await api.post(`/admin/users/${passwordResetDialog.id}/reset-password`, { temporaryPassword })
+      setNotice(`Temporary password reset for ${passwordResetDialog.name}. Share it securely; they must change it at next sign-in.`)
+      setPasswordResetDialog(null)
+    } catch (requestError) {
+      if ([401, 403].includes(requestError.response?.status)) return signOut('/admin/sign-in')
+      setError(messageFrom(requestError, 'The password could not be reset.'))
+    } finally {
+      setBusy(false)
+    }
+  }
+
   if (authorized === 'loading') return <p className="portal-loading">Verifying Admin session…</p>
   if (authorized === 'unavailable') return <p className="portal-loading" role="alert">Admin portal could not connect to the backend.</p>
 
@@ -329,6 +362,7 @@ export default function AdminPortal() {
                 renderActions={(doctor) => (
                   <>
                     <button className="button button-soft" disabled={busy} onClick={() => setDoctorDialog({ doctor })} type="button">Edit {doctor.name}</button>
+                    <button className="button button-soft" disabled={busy} onClick={() => setPasswordResetDialog({ id: doctor.id, name: doctor.name })} type="button">Reset password for {doctor.name}</button>
                     {doctor.active
                       ? <button className="button button-outline" disabled={busy} onClick={() => setConfirmation({ itemName: doctor.name, message: `Remove ${doctor.name}'s Doctor account? The account will be deactivated.`, action: () => deactivate(`/admin/doctors/${doctor.id}`) })} type="button">Remove {doctor.name}</button>
                       : <button className="button button-outline" disabled={busy} onClick={() => setActive(`/admin/doctors/${doctor.id}`, true)} type="button">Reactivate {doctor.name}</button>}
@@ -359,19 +393,15 @@ export default function AdminPortal() {
                 page={page}
                 onPageChange={setPage}
                 addAction={<button className="button button-primary" disabled={loading} onClick={() => setPatientDialog(true)} type="button">Add patient</button>}
-                renderActions={(patient) => patient.active && (
-                  <button
-                    className="button button-outline"
-                    disabled={busy}
-                    onClick={() => setConfirmation({
+                renderActions={(patient) => (
+                  <>
+                    {patient.active && <button className="button button-soft" disabled={busy} onClick={() => setPasswordResetDialog({ id: patient.id, name: patient.name })} type="button">Reset password for {patient.name}</button>}
+                    {patient.active && <button className="button button-outline" disabled={busy} onClick={() => setConfirmation({
                       itemName: patient.name,
                       message: `Remove ${patient.name}'s account? The account will be deactivated and active record shares revoked.`,
                       action: () => deactivate(`/admin/patients/${patient.id}`),
-                    })}
-                    type="button"
-                  >
-                    Remove {patient.name}
-                  </button>
+                    })} type="button">Remove {patient.name}</button>}
+                  </>
                 )}
                 loading={loading}
                 emptyTitle="No patients in this hospital"
@@ -527,6 +557,16 @@ export default function AdminPortal() {
                   const saved = await submitForm(event, '/admin/patients', 'post', 'Patient account created.')
                   if (saved) setPatientDialog(false)
                 }}
+              />
+            </AdminDialog>
+          )}
+          {passwordResetDialog && (
+            <AdminDialog title={`Reset password: ${passwordResetDialog.name}`} onClose={() => !busy && setPasswordResetDialog(null)}>
+              <PasswordResetForm
+                account={passwordResetDialog}
+                busy={busy}
+                onSubmit={resetAccountPassword}
+                onCancel={() => setPasswordResetDialog(null)}
               />
             </AdminDialog>
           )}

@@ -183,6 +183,11 @@ There is no separate global state library.
 - React Hook Form and Zod validate authentication and temporary-password flows.
 - Patient dashboard redesign includes an emergency banner, task-oriented quick
   actions, accessible appointment statuses, and categorized AI triage results.
+- Patient profiles expose editable symptoms alongside allergies and current
+  medications. Doctor clinical updates provide separate note, result-summary,
+  and text-prescription fields.
+- Patient and Doctor record lists and doctor search use shared responsive
+  pagination for long result sets.
 - Role dashboards use the shared AppShell, responsive drawer navigation,
   page headers, status badges, mobile-safe cards, and keyboard Escape handling.
 
@@ -202,9 +207,9 @@ There is no separate global state library.
   regression tests to preserve current portal workflows.
 - The current UI uses session storage for bearer tokens. This is not equivalent
   to an HttpOnly cookie and should be reviewed for a production threat model.
-- No frontend test script or checked-in component/browser test suite is
-  declared. Add targeted tests for auth redirects, permissions and record
-  flows.
+- The frontend suite currently passes 25 component tests. Browser-level tests
+  for auth redirects, live permissions, location-denied behavior, and small-
+  screen acceptance remain outstanding.
 - Medical document controls are integrated with the verified live backend
   document workflow. Real browser acceptance remains to be performed.
 - AI symptom requests include symptoms and selected profile context when

@@ -42,6 +42,13 @@ router.get("/", async (req, res, next) => {
       const documents = await MedicalDocument.find({ patientId: req.user.id, archivedAt: null })
         .select("-cloudinaryPublicId")
         .sort({ createdAt: -1 });
+      await Promise.all(documents.map((document) => auditAction({
+        actorId: req.user.id,
+        hospitalId: req.user.hospitalId,
+        action: "MEDICAL_DOCUMENT_VIEWED",
+        resourceType: "MedicalDocument",
+        resourceId: document._id,
+      })));
       return res.json(documents);
     }
     if (req.user.role !== "DOCTOR") return res.status(403).json({ message: "Insufficient permissions" });
@@ -59,6 +66,13 @@ router.get("/", async (req, res, next) => {
     })
       .select("-cloudinaryPublicId")
       .sort({ createdAt: -1 });
+    await Promise.all(documents.map((document) => auditAction({
+      actorId: req.user.id,
+      hospitalId: req.user.hospitalId,
+      action: "SHARED_MEDICAL_DOCUMENT_VIEWED",
+      resourceType: "MedicalDocument",
+      resourceId: document._id,
+    })));
     return res.json(documents);
   } catch (error) {
     return next(error);
@@ -152,7 +166,7 @@ router.delete("/:id", async (req, res, next) => {
     const document = await MedicalDocument.findOneAndUpdate(
       { _id: req.params.id, patientId: req.user.id, archivedAt: null },
       { $set: { archivedAt: new Date() } },
-      { new: true }
+      { returnDocument: "after" }
     ).select("+cloudinaryPublicId");
     if (!document) return res.status(404).json({ message: "Document not found" });
 
@@ -230,7 +244,7 @@ router.post("/:id/shares", async (req, res, next) => {
         permissionType: "DOCUMENT",
       },
       { $set: { revokedAt: null, grantedAt: new Date() } },
-      { new: true, upsert: true, runValidators: true }
+      { returnDocument: "after", upsert: true, runValidators: true }
     );
     await auditAction({
       actorId: req.user.id,
@@ -258,7 +272,7 @@ router.delete("/:id/shares/:doctorId", async (req, res, next) => {
         revokedAt: null,
       },
       { $set: { revokedAt: new Date() } },
-      { new: true }
+      { returnDocument: "after" }
     );
     if (!permission) return res.status(404).json({ message: "Active document share not found" });
     await auditAction({

@@ -8,12 +8,13 @@ names. SmartCare is the visible application name.
 The backend is a CommonJS Node.js API built with Express 5 and Mongoose. It
 provides role-scoped healthcare workflows, MongoDB persistence, JWT
 authentication, audit events, notifications, and optional integrations for
-Groq and private Cloudinary document storage.
+Groq and private Cloudinary document storage. Doctors sign in with the
+Admin-issued username. Admin password resets invalidate sessions and require a
+password change at next sign-in.
 
 The server creates the default hospital and configured initial Admin when
-needed, then listens only after MongoDB connects. The API source is implemented
-but does not include a checked-in test suite or an npm test script. Cloudinary
-document delivery is unavailable until configured.
+needed, then listens only after MongoDB connects. Cloudinary document delivery
+is unavailable until configured.
 
 ## Dependencies and commands
 
@@ -43,9 +44,11 @@ Development dependency:
 | `npm start` | Run `node server.js` |
 | `npm run dev` | Run the server with nodemon |
 | `npm run admin:recover -- [--apply]` | Validate or explicitly apply Admin password recovery |
+| `npm run migrate` | Apply idempotent database migrations |
+| `npm test` | Run backend route and utility tests |
 
-There is no backend `test` script. Run the following from this directory for a
-syntax-only check of application files (excluding tracked vendor code):
+Run the following from this directory for a syntax-only check of application
+files (excluding tracked vendor code):
 
 ```powershell
 Get-ChildItem -Recurse -Filter *.js |
@@ -193,6 +196,7 @@ share-verification routes have additional limits.
 | `POST /doctors` | Create a Doctor with temporary-password requirement |
 | `PATCH /doctors/:id` | Edit Doctor details, Department, or active state |
 | `DELETE /doctors/:id` | Deactivate Doctor |
+| `POST /users/:id/reset-password` | Reset a same-hospital Doctor/Patient password, invalidate sessions, and require a password change |
 | `GET /patients` | List/search Patients |
 | `POST /patients` | Create Patient and initial profile |
 | `PATCH /patients/:id` | Change Patient active state |
@@ -214,7 +218,7 @@ must use an active Department from that hospital.
 | Method and path | Purpose |
 |---|---|
 | `GET /profile` | Read Patient profile |
-| `PUT /profile` | Create/update profile fields |
+| `PUT /profile` | Patient-only update of account contact and health fields, including symptoms |
 | `POST /triage` | Validate symptoms and return emergency guidance or optional Groq triage |
 | `GET /doctors` | List active Doctors in the Patient's hospital |
 | `POST /access/:doctorId/profile` | Grant profile access to an eligible Doctor |
@@ -242,7 +246,7 @@ documents are not sent.
 | `GET /patients/:patientId/profile` | Read a specifically authorized profile |
 | `GET /appointments` | List Doctor appointments |
 | `PATCH /appointments/:id/respond` | Accept/decline a pending request; declines require a reason and next-request date |
-| `POST /patients/:patientId/clinical-updates` | Create update for a Patient whose profile access remains granted |
+| `POST /patients/:patientId/clinical-updates` | Create a note, result summary, or text prescription for a Patient whose profile access remains granted |
 
 ### Documents — `/api/documents`
 
@@ -316,21 +320,27 @@ delivery also requires Cloudinary.
   notifications, records, and secure external sharing.
 - Hospital scoping, role checks, account status checks, Zod validation,
   password hashing, request limits, security headers, and audit events.
+- Admin-issued Doctor username sign-in and hospital-scoped temporary-password
+  reset for Doctor/Patient accounts. Reset/password change increments a session
+  version so older JWTs are rejected.
+- Additive schema migration runner (`npm run migrate`).
+- Fixed server-side escalation for chest pain, breathing difficulty, stroke
+  signs, heavy bleeding, loss of consciousness, and self-harm thoughts.
 - Socket.IO notification delivery and MongoDB-backed notifications.
 - Optional AI, map/geocoding, and private Cloudinary integrations.
 
 ### Known limitations and remaining work
 
-- No backend automated test suite is checked in. Syntax validation does not
-  exercise authorization, MongoDB transactions, external services, or response
-  contracts. Add focused route/service tests before broad controller
-  extraction.
+- The backend suite currently passes 16 automated tests. Model stubs cover
+  username sign-in, emergency escalation, password reset scope, stale sessions,
+  and a cross-hospital profile-ID attempt. Full replica-set end-to-end tests
+  for all role workflows remain incomplete.
 - `npm audit` and `npm audit --omit=dev` both report zero vulnerabilities for
   the current lockfile. Recheck after dependency changes and before deployment.
-- Cloudinary credentials are required for real medical document operations.
-  Authentication and synthetic private PDF/PNG upload/download, Doctor
-  sharing/revocation, external-link access/revocation, and archive behavior
-  have been verified with the live configured service.
+- The live workflow passed synthetic PDF/PNG upload/download, Doctor
+  sharing/revocation, link expiry, appointments, profile permissions, clinical
+  update hide, SOS contact lookup, reset, audit checks, and archive cleanup.
+  Cleanup is restricted to IDs created by that run.
 - Groq is optional. Review external transfer of symptoms/profile context and
   test provider errors and schema-invalid responses.
 - MongoDB transactions require a replica set; a plain standalone MongoDB
@@ -348,12 +358,13 @@ delivery also requires Cloudinary.
 For local setup, recovery safeguards, and root-level validation commands, see
 [README.md](./README.md).
 
-## Added verification infrastructure
+## Verification infrastructure
 
-The backend now provides `npm test` using the Node.js built-in test runner and
-Supertest. Current tests verify API root/404 responses and PDF/JPEG/PNG file
-signature checks. These tests are synthetic and do not replace authorization,
-MongoDB, Groq, Cloudinary, or browser integration testing.
+The backend provides `npm test` using Node.js's built-in test runner and
+Supertest. Tests cover API root/404 behavior, file signatures, warning signs,
+username login, reset scope, session invalidation, and cross-hospital profile
+access. They do not replace complete replica-set or Groq/browser integration
+testing.
 
 Additional implementation changes include:
 

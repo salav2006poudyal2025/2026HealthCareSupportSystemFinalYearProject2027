@@ -16,6 +16,26 @@ describe('AuthPage', () => {
     expect(screen.getByLabelText('Password')).toBeRequired()
   })
 
+  it('uses the Admin-assigned username for Doctor sign-in', async () => {
+    api.post.mockResolvedValueOnce({
+      data: {
+        token: 'doctor-test-token',
+        user: { role: 'DOCTOR', mustChangePassword: true },
+      },
+    })
+    render(<AuthPage role={{ key: 'doctor', name: 'Doctor', tone: 'doctor', icon: 'stethoscope' }} />)
+    fireEvent.change(screen.getByLabelText('Username'), { target: { value: 'doctor.test_1' } })
+    fireEvent.change(screen.getByLabelText('Password'), { target: { value: 'TemporaryPass123!' } })
+    fireEvent.click(screen.getByRole('button', { name: /sign in/i }))
+
+    expect(await screen.findByText('Change your password')).toBeInTheDocument()
+    expect(api.post).toHaveBeenCalledWith('/auth/login', {
+      identifier: 'doctor.test_1',
+      password: 'TemporaryPass123!',
+      role: 'DOCTOR',
+    })
+  })
+
   it('rejects mismatched password changes with a clear error', async () => {
     render(<AuthPage role={{ key: 'patient', name: 'Patient', tone: 'patient', icon: 'heart' }} />)
     api.post.mockResolvedValueOnce({

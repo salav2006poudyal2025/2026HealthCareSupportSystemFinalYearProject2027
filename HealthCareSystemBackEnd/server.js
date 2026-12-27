@@ -33,9 +33,10 @@ io.use(async (socket, next) => {
     const token = socket.handshake.auth?.token;
     if (!token) return next(new Error("Authentication required"));
     const payload = jwt.verify(token, process.env.JWT_SECRET);
-    const user = await User.findById(payload.sub).select("_id active mustChangePassword");
+    const user = await User.findById(payload.sub).select("_id active mustChangePassword sessionVersion");
     if (!user?.active) return next(new Error("Account is unavailable"));
     if (user.mustChangePassword) return next(new Error("Password change required"));
+    if ((payload.sessionVersion || 0) !== (user.sessionVersion || 0)) return next(new Error("Session is no longer valid"));
     socket.data.userId = user.id;
     return next();
   } catch {
@@ -53,6 +54,12 @@ function validateEnvironment() {
   const missing = required.filter((name) => !process.env[name]);
   if (missing.length) {
     throw new Error(`Missing required environment variables: ${missing.join(", ")}`);
+  }
+  if (process.env.NODE_ENV === "production") {
+    const frontendUrl = new URL(process.env.FRONTEND_URL || "http://localhost:5173");
+    if (frontendUrl.protocol !== "https:") {
+      throw new Error("FRONTEND_URL must use HTTPS in production");
+    }
   }
 }
 
@@ -91,6 +98,15 @@ async function initializeAdmin() {
 }
 
 app.use(helmet());
+if (process.env.NODE_ENV === "production") {
+  // Production TLS terminates at the trusted reverse proxy. Set this service's
+  // network policy so clients cannot bypass that proxy and reach HTTP directly.
+  app.set("trust proxy", 1);
+  app.use((req, res, next) => {
+    if (!req.secure) return res.status(400).json({ message: "HTTPS is required" });
+    return next();
+  });
+}
 app.use(
   cors({
     origin: allowedOrigin,

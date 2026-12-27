@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react'
+import PaginatedItems from './PaginatedItems'
 
 export default function PatientDoctorFinder({ doctors, onRequestAppointment }) {
   const [search, setSearch] = useState('')
@@ -54,7 +55,7 @@ export default function PatientDoctorFinder({ doctors, onRequestAppointment }) {
       </p>
       {filteredDoctors.length ? (
         <div className="doctor-results">
-          {filteredDoctors.map((doctor) => (
+          <PaginatedItems items={filteredDoctors} ariaLabel="Doctor result pages" renderItem={(doctor) => (
             <article className="portal-card patient-doctor-card" key={doctor.id}>
               <div>
                 <h2>{doctor.name}</h2>
@@ -65,7 +66,7 @@ export default function PatientDoctorFinder({ doctors, onRequestAppointment }) {
                 Request appointment
               </button>
             </article>
-          ))}
+          )} />
         </div>
       ) : (
         <div className="portal-card doctor-not-found" role="status">
