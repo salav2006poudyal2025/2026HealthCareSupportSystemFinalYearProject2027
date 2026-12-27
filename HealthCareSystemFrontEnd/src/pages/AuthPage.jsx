@@ -1,0 +1,142 @@
+import { useState } from 'react'
+import axios from 'axios'
+import api from '../api'
+import Brand from '../components/Brand'
+import Icon from '../components/Icon'
+import { roles } from '../data/roles'
+
+export default function AuthPage({ role }) {
+  const [showPassword, setShowPassword] = useState(false)
+  const [loading, setLoading] = useState(false)
+  const [error, setError] = useState('')
+  const [mustChangePassword, setMustChangePassword] = useState(false)
+  const roleName = role.name
+
+  async function handleSubmit(event) {
+    event.preventDefault()
+    setError('')
+    setLoading(true)
+    const formData = new FormData(event.currentTarget)
+    const credentials = {
+      email: formData.get('email'),
+      password: formData.get('password'),
+      role: role.key.toUpperCase(),
+    }
+
+    try {
+      const { data } = await api.post('/auth/login', credentials)
+      if (data.user?.role !== credentials.role || !data.token) {
+        setError('This account is not authorized for the selected portal.')
+        return
+      }
+      sessionStorage.setItem('healthcare-token', data.token)
+      if (data.user.mustChangePassword) {
+        setMustChangePassword(true)
+      } else {
+        window.location.assign(`/${role.key}/dashboard`)
+      }
+    } catch (requestError) {
+      if (axios.isAxiosError(requestError) && !requestError.response) {
+        setError('Unable to connect to the healthcare server. Check that the backend is running and try again.')
+      } else if (requestError.response?.status === 400) {
+        setError('Enter a valid email address and password.')
+      } else if (requestError.response?.status === 401 || requestError.response?.status === 403) {
+        setError('The email or password is incorrect, or this account does not have access to this portal.')
+      } else if (requestError.response?.status === 429) {
+        const retryAfter = Number(requestError.response.headers?.['retry-after'])
+        const waitMessage = Number.isFinite(retryAfter) && retryAfter > 0
+          ? ` Please try again in about ${Math.ceil(retryAfter / 60)} minute${Math.ceil(retryAfter / 60) === 1 ? '' : 's'}.`
+          : ' Please wait before trying again.'
+        setError(`${requestError.response.data?.message || 'Too many sign-in attempts.'}${waitMessage}`)
+      } else {
+        setError(requestError.response?.data?.message || 'Sign-in could not be completed. Please try again.')
+      }
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  async function changePassword(event) {
+    event.preventDefault()
+    setError('')
+    const formData = new FormData(event.currentTarget)
+    const currentPassword = formData.get('currentPassword')
+    const newPassword = formData.get('newPassword')
+    if (newPassword !== formData.get('confirmPassword')) {
+      setError('The new passwords do not match.')
+      return
+    }
+    setLoading(true)
+    try {
+      await api.post('/auth/change-password', { currentPassword, newPassword })
+      window.location.assign(`/${role.key}/dashboard`)
+    } catch (requestError) {
+      setError(requestError.response?.data?.message || 'Password change could not be completed. Check the backend connection and try again.')
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  return (
+    <main className="auth-page min-h-screen">
+      <aside className={`auth-aside auth-${role.tone}`}>
+        <div className="auth-aside-art auth-art-one" />
+        <div className="auth-aside-art auth-art-two" />
+        <div className="auth-aside-content">
+          <Brand light />
+          <div className="auth-message">
+            <div className="auth-role-badge"><Icon name={role.icon} size={18} /> {roleName} portal</div>
+            <h1>Care feels better<br />when it <span>connects.</span></h1>
+            <p>A thoughtful space for your health journey. Securely connect to the care and information that matter to you.</p>
+            <div className="auth-benefits">
+              <div><span><Icon name="check" size={14} /></span> Keep your care in one place</div>
+              <div><span><Icon name="check" size={14} /></span> Connect with confidence</div>
+              <div><span><Icon name="check" size={14} /></span> Your information, your choice</div>
+            </div>
+          </div>
+          <div className="auth-aside-footer"><Icon name="lock" size={15} /> Your privacy is at the heart of everything.</div>
+        </div>
+      </aside>
+      <section className="auth-main">
+        <a className="auth-back" href="/"><Icon name="arrowLeft" size={17} /> Back to home</a>
+        <div className="auth-form-wrap">
+          <div className="auth-form-heading">
+            <span className="auth-form-kicker">{mustChangePassword ? 'SECURE YOUR ACCOUNT' : 'WELCOME BACK'}</span>
+            <h2>{mustChangePassword ? 'Change your password' : 'Welcome back'}</h2>
+            <p>{mustChangePassword ? 'Set a new password before accessing your portal.' : `Sign in to your ${roleName.toLowerCase()} account to continue.`}</p>
+          </div>
+
+          {mustChangePassword ? (
+            <form className="auth-form" onSubmit={changePassword}>
+              <div className="form-field"><label htmlFor="currentPassword">Current password</label><input id="currentPassword" name="currentPassword" type="password" autoComplete="current-password" minLength={8} required /></div>
+              <div className="form-field"><label htmlFor="newPassword">New password</label><input id="newPassword" name="newPassword" type="password" autoComplete="new-password" minLength={12} required /></div>
+              <div className="form-field"><label htmlFor="confirmPassword">Confirm new password</label><input id="confirmPassword" name="confirmPassword" type="password" autoComplete="new-password" minLength={12} required /></div>
+              {error && <p className="auth-error" role="alert">{error}</p>}
+              <button className="button button-primary auth-submit" type="submit" disabled={loading}>{loading ? 'Updating…' : 'Update password'}</button>
+            </form>
+          ) : (
+            <>
+              <form className="auth-form" onSubmit={handleSubmit}>
+                <div className="form-field"><label htmlFor="email">Email address</label><input id="email" name="email" type="email" autoComplete="username" placeholder="you@example.com" required /></div>
+                <div className="form-field">
+                  <div className="label-row"><label htmlFor="password">Password</label></div>
+                  <div className="password-input"><input id="password" name="password" type={showPassword ? 'text' : 'password'} autoComplete="current-password" placeholder="Your password" minLength={8} required /><button type="button" aria-label={showPassword ? 'Hide password' : 'Show password'} onClick={() => setShowPassword((visible) => !visible)}><Icon name="eye" size={18} /></button></div>
+                </div>
+                {error && <p className="auth-error" role="alert">{error}</p>}
+                <button className="button button-primary auth-submit" type="submit" disabled={loading}>
+                  {loading ? 'Signing in…' : 'Sign in'} {!loading && <Icon name="arrow" size={17} />}
+                </button>
+                <div className="secure-note"><Icon name="lock" size={14} /> Your information is encrypted and secure</div>
+              </form>
+              <div className="role-switch">
+                <span>Looking for a different portal?</span>
+                <div>{roles.filter((item) => item.key !== role.key).map((item) => <a href={`/${item.key}/sign-in`} key={item.key}>{item.name}</a>)}</div>
+              </div>
+            </>
+          )}
+        </div>
+        <p className="auth-disclaimer">Healthcare System is not a substitute for emergency services or professional medical advice.</p>
+      </section>
+    </main>
+  )
+}
