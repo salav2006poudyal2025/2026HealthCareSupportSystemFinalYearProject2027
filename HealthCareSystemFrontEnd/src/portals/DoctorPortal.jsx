@@ -3,7 +3,7 @@ import api from '../api'
 import NotificationCenter from './NotificationCenter'
 import { openPrivateDocument, signOut, usePortalGuard } from './portalUtils'
 import { AppShell } from '../components/AppShell'
-import { PageHeader } from '../components/UI'
+import { PageHeader, StatusBadge } from '../components/UI'
 
 const sections = ['Dashboard', 'Shared Patients', 'Appointments', 'Clinical Updates', 'Shared Documents']
 
@@ -168,7 +168,8 @@ export default function DoctorPortal() {
             <div className="portal-stack">
               {appointments.map((appointment) => (
                 <form className="portal-card portal-form" key={appointment.id} onSubmit={(event) => event.preventDefault()}>
-                  <h2>{appointment.patientId?.name || 'Patient'} · {appointment.status}</h2>
+                  <h2>{appointment.patientId?.name || 'Patient'}</h2>
+                  <StatusBadge tone={appointment.status === 'ACCEPTED' ? 'success' : appointment.status === 'DECLINED' ? 'error' : 'warning'}>{appointment.status}</StatusBadge>
                   <p>{appointment.preferredDay}, {new Date(appointment.preferredDate).toLocaleDateString()} at {appointment.preferredTime}</p>
                   <p>{appointment.patientNotes || 'No Patient notes'}</p>
                   <small>Submitted {new Date(appointment.submittedAt).toLocaleString()}</small>

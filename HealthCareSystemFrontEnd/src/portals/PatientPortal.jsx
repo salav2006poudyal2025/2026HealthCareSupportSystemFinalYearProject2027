@@ -5,7 +5,10 @@ import api from '../api'
 import NotificationCenter from './NotificationCenter'
 import { openPrivateDocument, signOut, usePortalGuard } from './portalUtils'
 import { AppShell } from '../components/AppShell'
-import { PageHeader } from '../components/UI'
+import { PageHeader, StatusBadge } from '../components/UI'
+import EmergencyCallAction from '../components/EmergencyCallAction'
+import PatientProfileSection from '../components/PatientProfileSection'
+import PatientDoctorFinder from '../components/PatientDoctorFinder'
 
 const sections = ['Dashboard', 'My Profile', 'AI Health Assistant', 'Medical Records', 'Find Doctors', 'My Appointments', 'Clinical Updates', 'Emergency']
 const weekdays = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday']
@@ -28,9 +31,11 @@ function distanceInKm(origin, destination) {
   return earthRadiusKm * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a))
 }
 
-function telHref(number) {
-  const digits = String(number || '').replace(/[^\d+]/g, '')
-  return digits ? `tel:${digits}` : null
+const triageCategories = {
+  HOME_SELF_CARE: { label: 'Home self-care', tone: 'success' },
+  NEARBY_PHARMACY_VISIT: { label: 'Nearby pharmacy visit', tone: 'info' },
+  DOCTOR_CONSULTATION: { label: 'Doctor consultation', tone: 'warning' },
+  IMMEDIATE_HOSPITAL_CARE: { label: 'Immediate hospital care', tone: 'emergency' },
 }
 
 export default function PatientPortal() {
@@ -38,6 +43,8 @@ export default function PatientPortal() {
   const [section, setSection] = useState('Dashboard')
   const [appointmentDoctorId, setAppointmentDoctorId] = useState('')
   const [profile, setProfile] = useState(null)
+  const [profileStatus, setProfileStatus] = useState('loading')
+  const [profileDoctorId, setProfileDoctorId] = useState('')
   const [doctors, setDoctors] = useState([])
   const [appointments, setAppointments] = useState([])
   const [documents, setDocuments] = useState([])
@@ -47,6 +54,7 @@ export default function PatientPortal() {
   const [shareLinks, setShareLinks] = useState([])
   const [createdShareUrl, setCreatedShareUrl] = useState('')
   const [emergency, setEmergency] = useState(null)
+  const [emergencyStatus, setEmergencyStatus] = useState('loading')
   const [triage, setTriage] = useState(null)
   const [places, setPlaces] = useState([])
   const [location, setLocation] = useState(null)
@@ -81,9 +89,17 @@ export default function PatientPortal() {
     let firstError
     let unauthorized = false
     results.forEach((result, index) => {
-      if (result.status === 'fulfilled') setters[index](result.value.data)
+      if (result.status === 'fulfilled') {
+        setters[index](result.value.data)
+        if (index === 0) setProfileStatus('loaded')
+        if (index === 7) setEmergencyStatus('loaded')
+      }
       else if ([401, 403].includes(result.reason.response?.status)) unauthorized = true
-      else firstError ||= messageFrom(result.reason, 'Some portal data could not be loaded.')
+      else {
+        if (index === 0) setProfileStatus('error')
+        if (index === 7) setEmergencyStatus('error')
+        firstError ||= messageFrom(result.reason, 'Some portal data could not be loaded.')
+      }
     })
     if (unauthorized) return signOut('/patient/sign-in')
     if (firstError) setError(firstError)
@@ -100,8 +116,10 @@ export default function PatientPortal() {
 
   async function submitProfile(event) {
     event.preventDefault()
+    if (busy) return false
     setBusy(true)
     setError('')
+    setNotice('')
     const values = Object.fromEntries(new FormData(event.currentTarget))
     const list = (value) => value.split(',').map((item) => item.trim()).filter(Boolean)
     const date = values.dateOfBirth ? new Date(`${values.dateOfBirth}T12:00:00.000Z`).toISOString() : null
@@ -115,8 +133,10 @@ export default function PatientPortal() {
       })
       setProfile(data)
       setNotice('Your profile was saved.')
+      return true
     } catch (requestError) {
       setError(messageFrom(requestError, 'The profile could not be saved.'))
+      return false
     } finally {
       setBusy(false)
     }
@@ -417,6 +437,7 @@ export default function PatientPortal() {
       roleLabel="Patient"
       sections={sections}
       activeSection={section}
+      userName={profile?.name}
       onSectionChange={setSection}
       onSignOut={() => signOut('/patient/sign-in')}
     >
@@ -430,10 +451,21 @@ export default function PatientPortal() {
               <article className="dashboard-welcome">
                 <div>
                   <span>PERSONAL HEALTH WORKSPACE</span>
-                  <h2>Good to see you.</h2>
+                  <h2>{profile?.name ? `Good to see you, ${profile.name}.` : 'Good to see you.'}</h2>
                   <p>Review your care information and continue where you left off.</p>
                 </div>
                 <button className="button button-primary" type="button" onClick={() => setSection('AI Health Assistant')}>Start symptom guidance</button>
+              </article>
+              <article className="patient-emergency-banner">
+                <div>
+                  <span className="patient-emergency-label">URGENT SUPPORT</span>
+                  <h2>Need help now?</h2>
+                  <p>{emergency?.emergencyLabel || 'Call your hospital emergency contact or find nearby care.'}</p>
+                </div>
+                <div className="patient-emergency-banner-actions">
+                  <EmergencyCallAction emergency={emergency} status={emergencyStatus} />
+                  <button className="button button-outline" type="button" onClick={() => setSection('Emergency')}>Nearby emergency support</button>
+                </div>
               </article>
               <div className="quick-actions" aria-label="Patient quick actions">
                 <button type="button" onClick={() => setSection('Medical Records')}><strong>Upload record</strong><span>Add a private document</span></button>
@@ -445,27 +477,38 @@ export default function PatientPortal() {
                 <article className="portal-card"><h2>Appointments</h2><strong>{appointments.length}</strong><p>Requests and responses</p></article>
                 <article className="portal-card"><h2>Medical records</h2><strong>{documents.length}</strong><p>Your uploaded documents</p></article>
                 <article className="portal-card"><h2>Clinical updates</h2><strong>{updates.length}</strong><p>Notes shared by your care team</p></article>
-                <article className="portal-card"><h2>Emergency contact</h2><p>{emergency?.emergencyNumber || 'No hospital emergency number configured'}</p></article>
+                <article className="portal-card"><h2>Emergency contact</h2><EmergencyCallAction emergency={emergency} status={emergencyStatus} /></article>
               </div>
             </>
           )}
 
-          {section === 'My Profile' && profile && (
-            <form className="portal-form portal-card" onSubmit={submitProfile}>
-              <label>Date of birth<input name="dateOfBirth" type="date" defaultValue={profile.dateOfBirth ? new Date(profile.dateOfBirth).toISOString().slice(0, 10) : ''} /></label>
-              <label>Phone<input name="phone" defaultValue={profile.phone || ''} /></label>
-              <label>Address<input name="address" defaultValue={profile.address || ''} /></label>
-              <label>Emergency contact<input name="emergencyContact" defaultValue={profile.emergencyContact || ''} /></label>
-              <label>Blood group<input name="bloodGroup" defaultValue={profile.bloodGroup || ''} /></label>
-              <label>Allergies (comma separated)<textarea name="allergies" defaultValue={(profile.allergies || []).join(', ')} /></label>
-              <label>Current medications (comma separated)<textarea name="medications" defaultValue={(profile.medications || []).join(', ')} /></label>
-              <label>Chronic conditions (comma separated)<textarea name="chronicConditions" defaultValue={(profile.chronicConditions || []).join(', ')} /></label>
-              <button className="button button-primary" disabled={busy} type="submit">{busy ? 'Saving…' : 'Save profile'}</button>
-              <h2>Doctors with profile access</h2>
-              {permissions.map((permission) => <div className="portal-list-row" key={permission.id}><span>{permission.doctorId?.name || 'Doctor'}</span><button className="button button-outline" disabled={!permission.doctorId?.id} onClick={() => revokeProfileAccess(permission.doctorId.id)} type="button">Revoke</button></div>)}
-              <label>Grant profile access to a hospital Doctor<select name="doctorId" defaultValue=""><option value="">Choose Doctor</option>{doctors.map((doctor) => <option key={doctor.id} value={doctor.id}>{doctor.name} — {doctor.department}</option>)}</select></label>
-              <button className="button button-soft" onClick={(event) => grantProfileAccess(event.currentTarget.form.elements.doctorId.value)} type="button">Grant profile access</button>
-            </form>
+          {section === 'My Profile' && (
+            <div className="portal-stack">
+              {profile ? (
+                <PatientProfileSection profile={profile} busy={busy} onSave={submitProfile} />
+              ) : (
+                <p className={profileStatus === 'error' ? 'portal-error' : 'portal-loading'} role={profileStatus === 'error' ? 'alert' : 'status'}>
+                  {profileStatus === 'error' ? 'Your profile could not be loaded.' : 'Loading your profile…'}
+                </p>
+              )}
+              <article className="portal-card portal-stack">
+                <h2>Doctors with profile access</h2>
+                {permissions.map((permission) => (
+                  <div className="portal-list-row" key={permission.id}>
+                    <span>{permission.doctorId?.name || 'Doctor'}</span>
+                    <button className="button button-outline" disabled={!permission.doctorId?.id} onClick={() => revokeProfileAccess(permission.doctorId.id)} type="button">Revoke access</button>
+                  </div>
+                ))}
+                {!permissions.length && <p className="portal-empty">No Doctors currently have access to your profile.</p>}
+                <label>Grant profile access to a hospital Doctor
+                  <select value={profileDoctorId} onChange={(event) => setProfileDoctorId(event.target.value)}>
+                    <option value="">Choose Doctor</option>
+                    {doctors.map((doctor) => <option key={doctor.id} value={doctor.id}>{doctor.name} — {doctor.department}</option>)}
+                  </select>
+                </label>
+                <button className="button button-soft" disabled={!profileDoctorId} onClick={() => grantProfileAccess(profileDoctorId)} type="button">Grant profile access</button>
+              </article>
+            </div>
           )}
 
           {section === 'AI Health Assistant' && (
@@ -480,11 +523,14 @@ export default function PatientPortal() {
               </form>
               {triage && (
                 <article className="portal-card">
-                  <h2>{triage.recommendation.replaceAll('_', ' ')}</h2>
+                  <div className={`triage-result triage-${triageCategories[triage.recommendation]?.tone || 'info'}`}>
+                    <span>GUIDANCE CATEGORY</span>
+                    <h2>{triageCategories[triage.recommendation]?.label || 'General guidance'}</h2>
+                  </div>
                   <p>{triage.explanation}</p>
-                  <h3>Next steps</h3><ul>{triage.nextSteps.map((step) => <li key={step}>{step}</li>)}</ul>
-                  <h3>Warning signs</h3><ul>{triage.warningSigns.map((warning) => <li key={warning}>{warning}</li>)}</ul>
-                  {triage.followUpQuestions?.length > 0 && <><h3>Follow-up questions</h3><ul>{triage.followUpQuestions.map((question) => <li key={question}>{question}</li>)}</ul></>}
+                  <h3>Next steps</h3><ul>{triage.nextSteps.map((step, index) => <li key={`${step}-${index}`}>{step}</li>)}</ul>
+                  <h3>Warning signs</h3><ul>{triage.warningSigns.map((warning, index) => <li key={`${warning}-${index}`}>{warning}</li>)}</ul>
+                  {triage.followUpQuestions?.length > 0 && <><h3>Follow-up questions</h3><ul>{triage.followUpQuestions.map((question, index) => <li key={`${question}-${index}`}>{question}</li>)}</ul></>}
                   {triage.recommendation === 'DOCTOR_CONSULTATION' && <p>{doctors.length ? 'See Find Doctors to request an appointment.' : 'Doctor Not Found'}</p>}
                   {triage.recommendation === 'IMMEDIATE_HOSPITAL_CARE' && <button className="button button-primary" onClick={() => setSection('Emergency')} type="button">Open emergency actions</button>}
                 </article>
@@ -529,15 +575,13 @@ export default function PatientPortal() {
           )}
 
           {section === 'Find Doctors' && (
-            <div className="portal-stack">
-              {!doctors.length && <p className="portal-empty">Doctor Not Found</p>}
-              {doctors.map((doctor) => (
-                <article className="portal-card portal-list-row" key={doctor.id}>
-                  <div><strong>{doctor.name}</strong><p>{doctor.department} · {doctor.specialty}</p></div>
-                  <button className="button button-primary" onClick={() => { setAppointmentDoctorId(doctor.id); setSection('My Appointments') }} type="button">Request appointment</button>
-                </article>
-              ))}
-            </div>
+            <PatientDoctorFinder
+              doctors={doctors}
+              onRequestAppointment={(doctorId) => {
+                setAppointmentDoctorId(doctorId)
+                setSection('My Appointments')
+              }}
+            />
           )}
 
           {section === 'My Appointments' && (
@@ -552,7 +596,8 @@ export default function PatientPortal() {
               </form>
               {appointments.map((appointment) => (
                 <article className="portal-card" key={appointment.id}>
-                  <h3>{appointment.doctorId?.name || 'Doctor'} · {appointment.status}</h3>
+                  <h3>{appointment.doctorId?.name || 'Doctor'}</h3>
+                  <StatusBadge tone={appointment.status === 'ACCEPTED' ? 'success' : appointment.status === 'DECLINED' ? 'error' : 'warning'}>{appointment.status}</StatusBadge>
                   <p>{appointment.preferredDay}, {new Date(appointment.preferredDate).toLocaleDateString()} at {appointment.preferredTime}</p>
                   <p>Requested {new Date(appointment.submittedAt).toLocaleString()}</p>
                   {appointment.responseNote && <p>{appointment.responseNote}</p>}
@@ -585,9 +630,7 @@ export default function PatientPortal() {
               <article className="portal-card emergency-actions">
                 <h2>Emergency support</h2>
                 <p>If you may be experiencing a medical emergency, seek immediate professional help.</p>
-                {emergency?.emergencyNumber
-                  ? <a className="button button-primary" href={telHref(emergency.emergencyNumber)}>Call {emergency.emergencyLabel || 'hospital emergency'}: {emergency.emergencyNumber}</a>
-                  : <p>No hospital emergency number has been configured. Contact your local emergency service directly.</p>}
+                <EmergencyCallAction emergency={emergency} status={emergencyStatus} />
                 <button className="button button-primary" onClick={() => findNearby('all')} type="button" disabled={busy}>{busy ? 'Finding…' : 'Use my current location'}</button>
                 <div className="portal-actions">
                   <button className="button button-outline" onClick={() => findNearby('hospital', null, true)} type="button" disabled={busy}>Find nearby hospitals</button>

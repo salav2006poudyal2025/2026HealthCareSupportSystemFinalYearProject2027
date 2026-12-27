@@ -49,7 +49,16 @@ const triageSchema = z.object({
 router.get("/profile", async (req, res, next) => {
   try {
     const profile = await PatientProfile.findOne({ patientId: req.user.id });
-    return res.json(profile || { patientId: req.user.id, allergies: [], medications: [], chronicConditions: [] });
+    return res.json({
+      ...(profile?.toObject() || {
+        patientId: req.user.id,
+        allergies: [],
+        medications: [],
+        chronicConditions: [],
+      }),
+      name: req.user.name,
+      email: req.user.email,
+    });
   } catch (error) {
     return next(error);
   }
@@ -59,6 +68,8 @@ router.put("/profile", async (req, res, next) => {
   try {
     const data = z
       .object({
+        name: z.string().trim().min(2).max(100).optional(),
+        email: z.string().email().trim().toLowerCase().optional(),
         dateOfBirth: z.string().datetime().optional().nullable(),
         phone: z.string().trim().max(30).optional(),
         address: z.string().trim().max(300).optional(),
@@ -69,14 +80,45 @@ router.put("/profile", async (req, res, next) => {
         chronicConditions: z.array(z.string().trim().max(100)).max(30).optional(),
       })
       .parse(req.body);
-    const profile = await PatientProfile.findOneAndUpdate(
-      { patientId: req.user.id },
-      { $set: data, $setOnInsert: { hospitalId: req.user.hospitalId } },
-      { new: true, upsert: true, runValidators: true }
-    );
-    return res.json(profile);
+    const { name, email, ...profileData } = data;
+    const session = await mongoose.startSession();
+    let profile;
+    let account;
+    let emailInUse = false;
+    try {
+      await session.withTransaction(async () => {
+        if (email) {
+          const conflictingAccounts = await User.findByNormalizedEmail(email)
+            .where("_id")
+            .ne(req.user.id)
+            .limit(1)
+            .session(session);
+          if (conflictingAccounts.length) {
+            emailInUse = true;
+            return;
+          }
+        }
+        account = await User.findOneAndUpdate(
+          { _id: req.user.id, role: "PATIENT" },
+          { $set: { ...(name ? { name } : {}), ...(email ? { email } : {}) } },
+          { returnDocument: "after", runValidators: true, session }
+        ).select("name email");
+        if (!account) return;
+        profile = await PatientProfile.findOneAndUpdate(
+          { patientId: req.user.id },
+          { $set: profileData, $setOnInsert: { hospitalId: req.user.hospitalId } },
+          { new: true, upsert: true, runValidators: true, session }
+        );
+      });
+    } finally {
+      await session.endSession();
+    }
+    if (emailInUse) return res.status(409).json({ message: "An account already uses this email" });
+    if (!account) return res.status(404).json({ message: "Patient account not found" });
+    return res.json({ ...profile.toObject(), name: account.name, email: account.email });
   } catch (error) {
     if (error instanceof z.ZodError) return res.status(400).json({ message: "Invalid profile details" });
+    if (error.code === 11000) return res.status(409).json({ message: "An account already uses this email" });
     return next(error);
   }
 });

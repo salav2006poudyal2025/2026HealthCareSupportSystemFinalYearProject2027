@@ -3,6 +3,7 @@ const assert = require("node:assert/strict");
 const request = require("supertest");
 const { app } = require("../server");
 const { verifyFileSignature } = require("../middleware/upload");
+const { isValidPhoneNumber } = require("../utils/phoneNumber");
 
 test("API root identifies the running service", async () => {
   const response = await request(app).get("/");
@@ -36,4 +37,18 @@ test("PNG signature is accepted", () => {
   const png = Buffer.from([137, 80, 78, 71, 13, 10, 26, 10, 0, 0, 0]);
   const result = verifyFileSignature({ mimetype: "image/png", buffer: png });
   assert.equal(result, true);
+});
+
+test("emergency phone validation accepts formatted international numbers", () => {
+  assert.equal(isValidPhoneNumber("+977 (1) 555-1234"), true);
+});
+
+test("emergency phone validation accepts short emergency codes", () => {
+  assert.equal(isValidPhoneNumber("1234"), true);
+});
+
+test("emergency phone validation rejects malformed numbers", () => {
+  assert.equal(isValidPhoneNumber("12"), false);
+  assert.equal(isValidPhoneNumber("+1234567890123456"), false);
+  assert.equal(isValidPhoneNumber("call 1234567"), false);
 });

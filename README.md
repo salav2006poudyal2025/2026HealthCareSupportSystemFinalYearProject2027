@@ -94,6 +94,9 @@ URLs and API paths were preserved.
 - The frontend uses React Router, Vite, Tailwind CSS, Lucide icons, Axios,
   Leaflet/React Leaflet, reusable page-shell components, and a responsive
   SmartCare healthcare design system.
+- The public, authentication, Patient, Doctor, Admin, notification, and shared-
+  record interfaces use a common navy/blue/teal visual system with accessible
+  focus states, status labels, mobile drawers, and emergency-priority actions.
 
 See [FrontEndREADME.md](./FrontEndREADME.md) for the UI and client details and
 [BackEndREADME.md](./BackEndREADME.md) for API routes, data models, and server

@@ -10,6 +10,7 @@ const EmergencyContact = require("../models/EmergencyContact");
 const PatientAccessPermission = require("../models/PatientAccessPermission");
 const SecureShareLink = require("../models/SecureShareLink");
 const { authenticate, authorize } = require("../middleware/auth");
+const { isValidPhoneNumber } = require("../utils/phoneNumber");
 
 const router = express.Router();
 router.use(authenticate, authorize("ADMIN"));
@@ -148,6 +149,7 @@ router.patch("/doctors/:id", async (req, res, next) => {
     const data = z
       .object({
         name: z.string().trim().min(2).optional(),
+        email: z.string().email().trim().toLowerCase().optional(),
         username: z.string().trim().toLowerCase().min(3).max(30).regex(/^[a-z0-9_.-]+$/).optional(),
         phone: z.string().trim().min(7).max(30).optional(),
         departmentId: z.string().regex(/^[a-f\d]{24}$/i).optional(),
@@ -163,6 +165,13 @@ router.patch("/doctors/:id", async (req, res, next) => {
       hospitalId: req.user.hospitalId,
     }).select("department departmentId");
     if (!currentDoctor) return res.status(404).json({ message: "Doctor not found" });
+    if (data.email) {
+      const conflictingAccounts = await User.findByNormalizedEmail(data.email)
+        .where("_id")
+        .ne(req.params.id)
+        .limit(1);
+      if (conflictingAccounts.length) return res.status(409).json({ message: "Email or username already exists" });
+    }
     if (data.username && await User.exists({ username: data.username, _id: { $ne: req.params.id } })) {
       return res.status(409).json({ message: "Username already exists" });
     }
@@ -504,7 +513,7 @@ router.post("/emergency-contacts", async (req, res, next) => {
     const input = z
       .object({
         label: z.string().trim().min(2).max(80),
-        number: z.string().trim().min(3).max(40),
+        number: z.string().trim().min(3).max(40).refine(isValidPhoneNumber),
         primary: z.boolean().optional().default(false),
       })
       .parse(req.body);
@@ -543,7 +552,7 @@ router.patch("/emergency-contacts/:id", async (req, res, next) => {
     const input = z
       .object({
         label: z.string().trim().min(2).max(80).optional(),
-        number: z.string().trim().min(3).max(40).optional(),
+        number: z.string().trim().min(3).max(40).refine(isValidPhoneNumber).optional(),
         primary: z.boolean().optional(),
         active: z.boolean().optional(),
       })

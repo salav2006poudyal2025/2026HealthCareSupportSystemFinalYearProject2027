@@ -3,7 +3,10 @@ import api from '../api'
 import NotificationCenter from './NotificationCenter'
 import { signOut, usePortalGuard } from './portalUtils'
 import { AppShell } from '../components/AppShell'
-import { PageHeader } from '../components/UI'
+import { PageHeader, StatusBadge } from '../components/UI'
+import AdminDialog from '../components/AdminDialog'
+import AdminRecordList from '../components/AdminRecordList'
+import AdminEmergencyContactForm from '../components/AdminEmergencyContactForm'
 
 const sections = ['Dashboard', 'Doctors', 'Patients', 'Departments', 'Emergency contacts']
 
@@ -11,6 +14,84 @@ function messageFrom(error, fallback) {
   if (error.response?.data?.message) return error.response.data.message
   if (!error.response) return 'Unable to connect to the SmartCare server.'
   return fallback
+}
+
+function DoctorForm({ doctor, departments, busy, onSubmit, onCancel }) {
+  return (
+    <form className="portal-form admin-dialog-form" onSubmit={onSubmit}>
+      <label>Name<input name="name" autoComplete="name" defaultValue={doctor?.name || ''} minLength="2" required /></label>
+      <label>Username<input name="username" autoComplete="off" defaultValue={doctor?.username || ''} minLength="3" maxLength="30" pattern="[A-Za-z0-9_.-]+" required /></label>
+      <label>Email<input name="email" type="email" autoComplete="email" defaultValue={doctor?.email || ''} required /></label>
+      <label>Phone number<input name="phone" type="tel" defaultValue={doctor?.phone || ''} minLength="7" maxLength="30" required /></label>
+      {!doctor && <label>Temporary password<input name="password" type="password" autoComplete="new-password" minLength="12" required /></label>}
+      <label>Department
+        <select name="departmentId" defaultValue={doctor?.departmentId || departments.find((item) => item.name === doctor?.department)?.id || ''} required>
+          <option value="">Choose department</option>
+          {departments.filter((item) => item.active).map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
+        </select>
+      </label>
+      <label>Specialization<input name="specialty" defaultValue={doctor?.specialty || ''} minLength="2" required /></label>
+      <div className="admin-dialog-actions">
+        <button className="button button-primary" disabled={busy} type="submit">{busy ? 'Saving…' : 'Save doctor'}</button>
+        <button className="button button-outline" disabled={busy} onClick={onCancel} type="button">Cancel</button>
+      </div>
+    </form>
+  )
+}
+
+function PatientForm({ busy, onSubmit, onCancel }) {
+  return (
+    <form className="portal-form admin-dialog-form" onSubmit={onSubmit}>
+      <label>Name<input name="name" autoComplete="name" minLength="2" maxLength="100" required /></label>
+      <label>Email<input name="email" type="email" autoComplete="email" required /></label>
+      <label>Temporary password<input name="password" type="password" autoComplete="new-password" minLength="12" required /></label>
+      <div className="admin-dialog-actions">
+        <button className="button button-primary" disabled={busy} type="submit">{busy ? 'Saving…' : 'Create Patient account'}</button>
+        <button className="button button-outline" disabled={busy} onClick={onCancel} type="button">Cancel</button>
+      </div>
+    </form>
+  )
+}
+
+function DepartmentForm({ department, busy, onSubmit, onCancel }) {
+  return (
+    <form className="portal-form admin-dialog-form" onSubmit={onSubmit}>
+      <label>Department name<input name="name" defaultValue={department?.name || ''} minLength="2" maxLength="100" required /></label>
+      <label>Description<textarea name="description" defaultValue={department?.description || ''} maxLength="500" /></label>
+      <div className="admin-dialog-actions">
+        <button className="button button-primary" disabled={busy} type="submit">{busy ? 'Saving…' : 'Save department'}</button>
+        <button className="button button-outline" disabled={busy} onClick={onCancel} type="button">Cancel</button>
+      </div>
+    </form>
+  )
+}
+
+function DoctorAssignmentForm({ availableDoctors, doctorId, onDoctorChange, busy, onSubmit, onCancel }) {
+  return (
+    <form className="portal-form admin-dialog-form" onSubmit={onSubmit}>
+      <p className="admin-dialog-description">
+        {availableDoctors.length
+          ? 'Assign a Doctor to this active department. A Doctor currently in another department will be moved.'
+          : 'All Doctors are already assigned to this department, or there are no Doctors available.'}
+      </p>
+      <label>Doctor
+        <select value={doctorId} onChange={(event) => onDoctorChange(event.target.value)} required disabled={!availableDoctors.length}>
+          <option value="">Choose Doctor</option>
+          {availableDoctors.map((doctor) => <option key={doctor.id} value={doctor.id}>{doctor.name} · {doctor.department || 'Unassigned'}</option>)}
+        </select>
+      </label>
+      <div className="admin-dialog-actions">
+        <button className="button button-primary" disabled={busy || !doctorId} type="submit">{busy ? 'Assigning…' : 'Assign Doctor'}</button>
+        <button className="button button-outline" disabled={busy} onClick={onCancel} type="button">Cancel</button>
+      </div>
+    </form>
+  )
+}
+
+function doctorIsInDepartment(doctor, department, departments) {
+  return doctor.departmentId === department.id
+    || (!doctor.departmentId && doctor.department === department.name)
+    || (doctor.departmentId && !departments.some((item) => item.id === doctor.departmentId) && doctor.department === department.name)
 }
 
 export default function AdminPortal() {
@@ -22,34 +103,58 @@ export default function AdminPortal() {
   const [departments, setDepartments] = useState([])
   const [contacts, setContacts] = useState([])
   const [searchInput, setSearchInput] = useState('')
-  const [search, setSearch] = useState('')
   const [departmentFilter, setDepartmentFilter] = useState('')
+  const [departmentStatusFilter, setDepartmentStatusFilter] = useState('')
+  const [contactStatusFilter, setContactStatusFilter] = useState('')
+  const [loading, setLoading] = useState(false)
+  const [sortKey, setSortKey] = useState('name')
+  const [sortDirection, setSortDirection] = useState('asc')
+  const [page, setPage] = useState(1)
+  const [doctorDialog, setDoctorDialog] = useState(null)
+  const [patientDialog, setPatientDialog] = useState(false)
+  const [departmentDialog, setDepartmentDialog] = useState(null)
+  const [assignmentDialog, setAssignmentDialog] = useState(null)
+  const [assignmentDoctorId, setAssignmentDoctorId] = useState('')
+  const [contactDialog, setContactDialog] = useState(null)
+  const [confirmation, setConfirmation] = useState(null)
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
   const [busy, setBusy] = useState(false)
 
+  function changeSection(nextSection) {
+    setSection(nextSection)
+    setSearchInput('')
+    setDepartmentFilter('')
+    setDepartmentStatusFilter('')
+    setContactStatusFilter('')
+    setSortKey('name')
+    setSortDirection('asc')
+    setPage(1)
+  }
+
   const load = useCallback(async () => {
+    setLoading(true)
     try {
       if (section === 'Dashboard') {
         const { data } = await api.get('/admin/dashboard')
         setStats(data)
       } else if (section === 'Doctors') {
-        const params = {
-          ...(search ? { search } : {}),
-          ...(departmentFilter ? { departmentId: departmentFilter } : {}),
-        }
         const [doctorResult, departmentResult] = await Promise.all([
-          api.get('/admin/doctors', { params }),
+          api.get('/admin/doctors'),
           api.get('/admin/departments'),
         ])
         setDoctors(doctorResult.data)
         setDepartments(departmentResult.data)
       } else if (section === 'Patients') {
-        const { data } = await api.get('/admin/patients', { params: search ? { search } : {} })
+        const { data } = await api.get('/admin/patients')
         setPatients(data)
       } else if (section === 'Departments') {
-        const { data } = await api.get('/admin/departments')
-        setDepartments(data)
+        const [departmentResult, doctorResult] = await Promise.all([
+          api.get('/admin/departments'),
+          api.get('/admin/doctors'),
+        ])
+        setDepartments(departmentResult.data)
+        setDoctors(doctorResult.data)
       } else {
         const { data } = await api.get('/admin/emergency-contacts')
         setContacts(data)
@@ -61,19 +166,16 @@ export default function AdminPortal() {
         return
       }
       setError(messageFrom(requestError, 'Could not load this section.'))
+    } finally {
+      setLoading(false)
     }
-  }, [departmentFilter, search, section])
-
-  useEffect(() => {
-    const timeout = window.setTimeout(() => setSearch(searchInput.trim()), 250)
-    return () => window.clearTimeout(timeout)
-  }, [searchInput])
+  }, [section])
 
   useEffect(() => {
     if (authorized === 'authorized') void Promise.resolve().then(load)
   }, [authorized, load])
 
-  async function submitForm(event, path, method = 'post') {
+  async function submitForm(event, path, method = 'post', successMessage = 'Saved.') {
     event.preventDefault()
     if (busy) return
     const form = event.currentTarget
@@ -87,11 +189,13 @@ export default function AdminPortal() {
     try {
       await api[method](path, values)
       if (method === 'post') form.reset()
-      setNotice('Saved.')
+      setNotice(successMessage)
       await load()
+      return true
     } catch (requestError) {
       if ([401, 403].includes(requestError.response?.status)) return signOut('/admin/sign-in')
       setError(messageFrom(requestError, 'The change could not be saved.'))
+      return false
     } finally {
       setBusy(false)
     }
@@ -106,9 +210,11 @@ export default function AdminPortal() {
       await api.delete(path)
       setNotice('Deactivated.')
       await load()
+      return true
     } catch (requestError) {
       if ([401, 403].includes(requestError.response?.status)) return signOut('/admin/sign-in')
       setError(messageFrom(requestError, 'The item could not be deactivated.'))
+      return false
     } finally {
       setBusy(false)
     }
@@ -123,9 +229,33 @@ export default function AdminPortal() {
       await api.patch(path, { active })
       setNotice(active ? 'Activated.' : 'Deactivated.')
       await load()
+      return true
     } catch (requestError) {
       if ([401, 403].includes(requestError.response?.status)) return signOut('/admin/sign-in')
       setError(messageFrom(requestError, 'The status could not be changed.'))
+      return false
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  async function assignDoctor(event) {
+    event.preventDefault()
+    if (busy || !assignmentDialog || !assignmentDoctorId) return
+    const doctor = doctors.find((item) => item.id === assignmentDoctorId)
+    if (!doctor) return
+    setError('')
+    setNotice('')
+    setBusy(true)
+    try {
+      await api.patch(`/admin/doctors/${doctor.id}`, { departmentId: assignmentDialog.id })
+      setNotice(`${doctor.name} assigned to ${assignmentDialog.name}.`)
+      setAssignmentDialog(null)
+      setAssignmentDoctorId('')
+      await load()
+    } catch (requestError) {
+      if ([401, 403].includes(requestError.response?.status)) return signOut('/admin/sign-in')
+      setError(messageFrom(requestError, 'The Doctor could not be assigned.'))
     } finally {
       setBusy(false)
     }
@@ -140,20 +270,13 @@ export default function AdminPortal() {
       roleLabel="Administrator"
       sections={sections}
       activeSection={section}
-      onSectionChange={setSection}
+      onSectionChange={changeSection}
       onSignOut={() => signOut('/admin/sign-in')}
     >
       <PageHeader eyebrow="ADMINISTRATION" title={section} description="Hospital accounts, departments, and emergency services." />
           {error && <p className="portal-error" role="alert">{error}</p>}
           {notice && <p className="portal-notice" role="status">{notice}</p>}
           <NotificationCenter signInPath="/admin/sign-in" />
-          {(section === 'Doctors' || section === 'Patients') && (
-            <div className="portal-card portal-form">
-              <label>Search by name<input value={searchInput} onChange={(event) => setSearchInput(event.target.value)} /></label>
-              {section === 'Doctors' && <label>Department<select value={departmentFilter} onChange={(event) => setDepartmentFilter(event.target.value)}><option value="">All departments</option>{departments.filter((item) => item.active).map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}</select></label>}
-            </div>
-          )}
-
           {section === 'Dashboard' && (
             stats ? (
               <>
@@ -174,109 +297,321 @@ export default function AdminPortal() {
 
           {section === 'Doctors' && (
             <>
-              <form className="portal-form portal-card" onSubmit={(event) => submitForm(event, '/admin/doctors')}>
-                <h2>Add Doctor</h2>
-                <label>Name<input name="name" minLength="2" required /></label>
-                <label>Username<input name="username" autoComplete="off" minLength="3" pattern="(?:[A-Za-z0-9_.]|-)+" required /></label>
-                <label>Email<input name="email" type="email" required /></label>
-                <label>Phone number<input name="phone" type="tel" minLength="7" maxLength="30" required /></label>
-                <label>Temporary password<input name="password" type="password" minLength="12" required /></label>
-                <label>Department<select name="departmentId" required><option value="">Choose department</option>{departments.filter((item) => item.active).map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}</select></label>
-                <label>Specialty<input name="specialty" minLength="2" required /></label>
-                <button className="button button-primary" disabled={busy} type="submit">{busy ? 'Saving…' : 'Create Doctor account'}</button>
-              </form>
-              <div className="portal-list">
-                {doctors.map((doctor) => (
-                  <form className="portal-card portal-list-row" key={doctor.id} onSubmit={(event) => submitForm(event, `/admin/doctors/${doctor.id}`, 'patch')}>
-                    <strong>{doctor.email}</strong>
-                    <label>Name<input name="name" defaultValue={doctor.name} required /></label>
-                    <label>Username<input name="username" autoComplete="off" defaultValue={doctor.username || ''} minLength="3" pattern="(?:[A-Za-z0-9_.]|-)+" /></label>
-                    <label>Phone number<input name="phone" type="tel" defaultValue={doctor.phone || ''} minLength="7" maxLength="30" /></label>
-                    <label>Department<select name="departmentId" defaultValue={doctor.departmentId || departments.find((item) => item.name === doctor.department)?.id || ''} required>{departments.map((item) => <option disabled={!item.active} key={item.id} value={item.id}>{item.name}{item.active ? '' : ' (inactive)'}</option>)}</select></label>
-                    <label>Specialty<input name="specialty" defaultValue={doctor.specialty || ''} required /></label>
-                    <label className="portal-checkbox"><input name="active" type="checkbox" defaultChecked={doctor.active} /> Active</label>
-                    <button className="button button-soft" disabled={busy} type="submit">Save changes</button>
-                    {doctor.active && <button className="button button-outline" disabled={busy} type="button" onClick={() => deactivate(`/admin/doctors/${doctor.id}`)}>Deactivate</button>}
-                    {!doctor.active && <button className="button button-outline" disabled={busy} type="button" onClick={() => setActive(`/admin/doctors/${doctor.id}`, true)}>Reactivate</button>}
-                  </form>
-                ))}
-                {!doctors.length && <p className="portal-empty">No doctors in this hospital yet.</p>}
-              </div>
+              <AdminRecordList
+                items={doctors.filter((doctor) => !departmentFilter || doctor.departmentId === departmentFilter)}
+                columns={[
+                  { key: 'name', label: 'Name' },
+                  { key: 'email', label: 'Email' },
+                  { key: 'username', label: 'Username' },
+                  { key: 'phone', label: 'Phone', render: (doctor) => doctor.phone || 'Not provided' },
+                  { key: 'specialty', label: 'Specialization', render: (doctor) => doctor.specialty || 'Not provided' },
+                  { key: 'department', label: 'Department', render: (doctor) => doctor.department || 'Not assigned' },
+                  { key: 'active', label: 'Status', sortValue: (doctor) => Number(doctor.active), render: (doctor) => <StatusBadge tone={doctor.active ? 'success' : 'neutral'}>{doctor.active ? 'Active' : 'Inactive'}</StatusBadge> },
+                ]}
+                getSearchText={(doctor) => [doctor.name, doctor.email, doctor.username, doctor.phone, doctor.specialty, doctor.department].join(' ')}
+                search={searchInput}
+                onSearchChange={(value) => { setSearchInput(value); setPage(1) }}
+                searchLabel="Search doctors"
+                filters={
+                  <label>Filter by department
+                    <select value={departmentFilter} onChange={(event) => { setDepartmentFilter(event.target.value); setPage(1) }}>
+                      <option value="">All departments</option>
+                      {departments.map((item) => <option key={item.id} value={item.id}>{item.name}{item.active ? '' : ' (inactive)'}</option>)}
+                    </select>
+                  </label>
+                }
+                sortKey={sortKey}
+                sortDirection={sortDirection}
+                onSortChange={(key, direction) => { setSortKey(key); setSortDirection(direction); setPage(1) }}
+                page={page}
+                onPageChange={setPage}
+                addAction={<button className="button button-primary" disabled={loading} onClick={() => setDoctorDialog({ doctor: null })} type="button">Add doctor</button>}
+                renderActions={(doctor) => (
+                  <>
+                    <button className="button button-soft" disabled={busy} onClick={() => setDoctorDialog({ doctor })} type="button">Edit {doctor.name}</button>
+                    {doctor.active
+                      ? <button className="button button-outline" disabled={busy} onClick={() => setConfirmation({ itemName: doctor.name, message: `Remove ${doctor.name}'s Doctor account? The account will be deactivated.`, action: () => deactivate(`/admin/doctors/${doctor.id}`) })} type="button">Remove {doctor.name}</button>
+                      : <button className="button button-outline" disabled={busy} onClick={() => setActive(`/admin/doctors/${doctor.id}`, true)} type="button">Reactivate {doctor.name}</button>}
+                  </>
+                )}
+                loading={loading}
+                emptyTitle="No doctors in this hospital"
+              />
             </>
           )}
 
           {section === 'Patients' && (
             <>
-              <form className="portal-form portal-card" onSubmit={(event) => submitForm(event, '/admin/patients')}>
-                <h2>Create Patient account</h2>
-                <label>Name<input name="name" minLength="2" required /></label>
-                <label>Email<input name="email" type="email" required /></label>
-                <label>Temporary password<input name="password" type="password" minLength="12" required /></label>
-                <button className="button button-primary" disabled={busy} type="submit">{busy ? 'Saving…' : 'Create Patient account'}</button>
-              </form>
-              <div className="portal-list">
-                {patients.map((patient) => (
-                  <article className="portal-card portal-list-row" key={patient.id}>
-                    <strong>{patient.name}</strong><span>{patient.email}</span><span>{patient.active ? 'Active' : 'Inactive'}</span>
-                      {patient.active
-                        ? <button className="button button-outline" disabled={busy} type="button" onClick={() => {
-                            if (window.confirm(`Remove ${patient.name}'s account? The account will be deactivated and active record shares revoked.`)) {
-                              deactivate(`/admin/patients/${patient.id}`)
-                            }
-                          }}>Remove account</button>
-                        : <button className="button button-outline" disabled={busy} type="button" onClick={() => setActive(`/admin/patients/${patient.id}`, true)}>Reactivate</button>}
-                  </article>
-                ))}
-                {!patients.length && <p className="portal-empty">No patients in this hospital yet.</p>}
-              </div>
+              <AdminRecordList
+                items={patients}
+                columns={[
+                  { key: 'name', label: 'Name' },
+                  { key: 'email', label: 'Email' },
+                  { key: 'active', label: 'Status', sortValue: (patient) => Number(patient.active), render: (patient) => <StatusBadge tone={patient.active ? 'success' : 'neutral'}>{patient.active ? 'Active' : 'Inactive'}</StatusBadge> },
+                ]}
+                getSearchText={(patient) => `${patient.name} ${patient.email}`}
+                search={searchInput}
+                onSearchChange={(value) => { setSearchInput(value); setPage(1) }}
+                searchLabel="Search patients"
+                sortKey={sortKey}
+                sortDirection={sortDirection}
+                onSortChange={(key, direction) => { setSortKey(key); setSortDirection(direction); setPage(1) }}
+                page={page}
+                onPageChange={setPage}
+                addAction={<button className="button button-primary" disabled={loading} onClick={() => setPatientDialog(true)} type="button">Add patient</button>}
+                renderActions={(patient) => patient.active && (
+                  <button
+                    className="button button-outline"
+                    disabled={busy}
+                    onClick={() => setConfirmation({
+                      itemName: patient.name,
+                      message: `Remove ${patient.name}'s account? The account will be deactivated and active record shares revoked.`,
+                      action: () => deactivate(`/admin/patients/${patient.id}`),
+                    })}
+                    type="button"
+                  >
+                    Remove {patient.name}
+                  </button>
+                )}
+                loading={loading}
+                emptyTitle="No patients in this hospital"
+              />
             </>
           )}
 
           {section === 'Departments' && (
-            <>
-              <form className="portal-form portal-card" onSubmit={(event) => submitForm(event, '/admin/departments')}>
-                <h2>Add department</h2>
-                <label>Department name<input name="name" minLength="2" required /></label>
-                <label>Description<textarea name="description" maxLength="500" /></label>
-                <button className="button button-primary" disabled={busy} type="submit">{busy ? 'Saving…' : 'Add department'}</button>
-              </form>
-              <div className="portal-list">
-                {departments.map((department) => (
-                  <form className="portal-card portal-list-row" key={department.id} onSubmit={(event) => submitForm(event, `/admin/departments/${department.id}`, 'patch')}>
-                    <label>Name<input name="name" defaultValue={department.name} required /></label>
-                    <label>Description<textarea name="description" defaultValue={department.description || ''} maxLength="500" /></label>
-                    <button className="button button-soft" disabled={busy} type="submit">Save department</button>
-                    {department.active && <button className="button button-outline" disabled={busy} type="button" onClick={() => deactivate(`/admin/departments/${department.id}`)}>Deactivate</button>}
-                    {!department.active && <button className="button button-outline" disabled={busy} type="button" onClick={() => setActive(`/admin/departments/${department.id}`, true)}>Reactivate</button>}
-                  </form>
-                ))}
-              </div>
-            </>
+            <AdminRecordList
+              items={departments.filter((department) => !departmentStatusFilter || String(Boolean(department.active)) === departmentStatusFilter)}
+              columns={[
+                { key: 'name', label: 'Department' },
+                { key: 'description', label: 'Description', render: (department) => department.description || 'No description' },
+                {
+                  key: 'doctors',
+                  label: 'Doctors',
+                  sortValue: (department) => doctors.filter((doctor) => doctorIsInDepartment(doctor, department, departments)).length,
+                  render: (department) => {
+                    const assigned = doctors.filter((doctor) => doctorIsInDepartment(doctor, department, departments))
+                    return assigned.length ? assigned.map((doctor) => doctor.name).join(', ') : 'No doctors assigned'
+                  },
+                },
+                { key: 'active', label: 'Status', sortValue: (department) => Number(department.active), render: (department) => <StatusBadge tone={department.active ? 'success' : 'neutral'}>{department.active ? 'Active' : 'Inactive'}</StatusBadge> },
+              ]}
+              getSearchText={(department) => [
+                department.name,
+                department.description,
+                ...doctors.filter((doctor) => doctorIsInDepartment(doctor, department, departments)).map((doctor) => doctor.name),
+              ].join(' ')}
+              search={searchInput}
+              onSearchChange={(value) => { setSearchInput(value); setPage(1) }}
+              searchLabel="Search departments and Doctors"
+              filters={
+                <label>Status
+                  <select value={departmentStatusFilter} onChange={(event) => { setDepartmentStatusFilter(event.target.value); setPage(1) }}>
+                    <option value="">All statuses</option>
+                    <option value="true">Active</option>
+                    <option value="false">Inactive</option>
+                  </select>
+                </label>
+              }
+              sortKey={sortKey}
+              sortDirection={sortDirection}
+              onSortChange={(key, direction) => { setSortKey(key); setSortDirection(direction); setPage(1) }}
+              page={page}
+              onPageChange={setPage}
+              addAction={<button className="button button-primary" disabled={loading} onClick={() => setDepartmentDialog({ department: null })} type="button">Add department</button>}
+              renderActions={(department) => {
+                const assignedDoctors = doctors.filter((doctor) => doctorIsInDepartment(doctor, department, departments))
+                const activeDoctors = assignedDoctors.filter((doctor) => doctor.active)
+                return (
+                  <>
+                    <button className="button button-soft" disabled={busy} onClick={() => setDepartmentDialog({ department })} type="button">Edit {department.name}</button>
+                    {department.active && <button className="button button-soft" disabled={busy} onClick={() => { setAssignmentDialog(department); setAssignmentDoctorId('') }} type="button">Assign Doctor</button>}
+                    {department.active
+                      ? <button className="button button-outline" disabled={busy} onClick={() => setConfirmation({
+                          itemName: department.name,
+                          message: assignedDoctors.length
+                            ? `Remove ${department.name}? Assigned Doctors: ${assignedDoctors.map((doctor) => doctor.name).join(', ')}. Active Doctors must be moved or deactivated first.`
+                            : `Remove ${department.name}? It will be deactivated and hidden from Doctor selection.`,
+                          blocked: activeDoctors.length > 0,
+                          action: () => deactivate(`/admin/departments/${department.id}`),
+                        })} type="button">Remove {department.name}</button>
+                      : <button className="button button-outline" disabled={busy} onClick={() => setActive(`/admin/departments/${department.id}`, true)} type="button">Reactivate {department.name}</button>}
+                  </>
+                )
+              }}
+              loading={loading}
+              emptyTitle="No departments configured"
+            />
           )}
 
           {section === 'Emergency contacts' && (
-            <>
-              <form className="portal-form portal-card" onSubmit={(event) => submitForm(event, '/admin/emergency-contacts')}>
-                <h2>Add emergency contact</h2>
-                <label>Label<input name="label" required /></label>
-                <label>Phone number<input name="number" type="tel" required /></label>
-                <label className="portal-checkbox"><input name="primary" type="checkbox" /> Set as primary</label>
-                <button className="button button-primary" disabled={busy} type="submit">Add contact</button>
-              </form>
-              <div className="portal-list">
-                {contacts.map((contact) => (
-                  <form className="portal-card portal-list-row" key={contact.id} onSubmit={(event) => submitForm(event, `/admin/emergency-contacts/${contact.id}`, 'patch')}>
-                    <label>Label<input name="label" defaultValue={contact.label} required /></label>
-                    <label>Phone number<input name="number" type="tel" defaultValue={contact.number} required /></label>
-                    <label className="portal-checkbox"><input name="primary" type="checkbox" defaultChecked={contact.primary} /> Primary</label>
-                    <label className="portal-checkbox"><input name="active" type="checkbox" defaultChecked={contact.active} /> Active</label>
-                    <button className="button button-soft" disabled={busy} type="submit">Save changes</button>
-                    {contact.active && <button className="button button-outline" disabled={busy} type="button" onClick={() => deactivate(`/admin/emergency-contacts/${contact.id}`)}>Deactivate</button>}
-                  </form>
-                ))}
-                {!contacts.length && <p className="portal-empty">No emergency contacts configured.</p>}
+            <AdminRecordList
+              items={contacts.filter((contact) => !contactStatusFilter || String(Boolean(contact.active)) === contactStatusFilter)}
+              columns={[
+                { key: 'label', label: 'Contact label' },
+                { key: 'number', label: 'Phone number' },
+                { key: 'primary', label: 'Priority', sortValue: (contact) => Number(contact.primary), render: (contact) => contact.primary ? <StatusBadge tone="info">Primary</StatusBadge> : 'Standard' },
+                { key: 'active', label: 'Status', sortValue: (contact) => Number(contact.active), render: (contact) => <StatusBadge tone={contact.active ? 'success' : 'neutral'}>{contact.active ? 'Active' : 'Inactive'}</StatusBadge> },
+              ]}
+              getSearchText={(contact) => `${contact.label} ${contact.number}`}
+              search={searchInput}
+              onSearchChange={(value) => { setSearchInput(value); setPage(1) }}
+              searchLabel="Search emergency contacts"
+              filters={
+                <label>Status
+                  <select value={contactStatusFilter} onChange={(event) => { setContactStatusFilter(event.target.value); setPage(1) }}>
+                    <option value="">All statuses</option>
+                    <option value="true">Active</option>
+                    <option value="false">Inactive</option>
+                  </select>
+                </label>
+              }
+              sortKey={sortKey}
+              sortDirection={sortDirection}
+              onSortChange={(key, direction) => { setSortKey(key); setSortDirection(direction); setPage(1) }}
+              page={page}
+              onPageChange={setPage}
+              addAction={<button className="button button-primary" disabled={loading} onClick={() => setContactDialog({ contact: null })} type="button">Add contact</button>}
+              renderActions={(contact) => (
+                <>
+                  <button className="button button-soft" disabled={busy} onClick={() => setContactDialog({ contact })} type="button">Edit {contact.label}</button>
+                  {contact.active && (
+                    <button
+                      className="button button-outline"
+                      disabled={busy}
+                      onClick={() => setConfirmation({
+                        itemName: contact.label,
+                        message: `Remove ${contact.label}? It will be marked inactive and will no longer be offered as an emergency contact.`,
+                        action: () => deactivate(`/admin/emergency-contacts/${contact.id}`),
+                      })}
+                      type="button"
+                    >
+                      Remove {contact.label}
+                    </button>
+                  )}
+                </>
+              )}
+              loading={loading}
+              emptyTitle="No emergency contacts configured"
+            />
+          )}
+          {doctorDialog && (
+            <AdminDialog
+              title={doctorDialog.doctor ? `Edit Doctor: ${doctorDialog.doctor.name}` : 'Add Doctor'}
+              onClose={() => setDoctorDialog(null)}
+            >
+              <DoctorForm
+                doctor={doctorDialog.doctor}
+                departments={departments}
+                busy={busy}
+                onCancel={() => setDoctorDialog(null)}
+                onSubmit={async (event) => {
+                  const doctor = doctorDialog.doctor
+                  const saved = await submitForm(
+                    event,
+                    doctor ? `/admin/doctors/${doctor.id}` : '/admin/doctors',
+                    doctor ? 'patch' : 'post',
+                    doctor ? 'Doctor details updated.' : 'Doctor account created.',
+                  )
+                  if (saved) setDoctorDialog(null)
+                }}
+              />
+            </AdminDialog>
+          )}
+          {patientDialog && (
+            <AdminDialog title="Add Patient" onClose={() => !busy && setPatientDialog(false)}>
+              <PatientForm
+                busy={busy}
+                onCancel={() => setPatientDialog(false)}
+                onSubmit={async (event) => {
+                  const saved = await submitForm(event, '/admin/patients', 'post', 'Patient account created.')
+                  if (saved) setPatientDialog(false)
+                }}
+              />
+            </AdminDialog>
+          )}
+          {departmentDialog && (
+            <AdminDialog
+              title={departmentDialog.department ? `Edit department: ${departmentDialog.department.name}` : 'Add department'}
+              onClose={() => !busy && setDepartmentDialog(null)}
+            >
+              <DepartmentForm
+                department={departmentDialog.department}
+                busy={busy}
+                onCancel={() => setDepartmentDialog(null)}
+                onSubmit={async (event) => {
+                  const department = departmentDialog.department
+                  const saved = await submitForm(
+                    event,
+                    department ? `/admin/departments/${department.id}` : '/admin/departments',
+                    department ? 'patch' : 'post',
+                    department ? 'Department updated.' : 'Department created.',
+                  )
+                  if (saved) setDepartmentDialog(null)
+                }}
+              />
+            </AdminDialog>
+          )}
+          {assignmentDialog && (
+            <AdminDialog title={`Assign Doctors: ${assignmentDialog.name}`} onClose={() => !busy && setAssignmentDialog(null)}>
+              <DoctorAssignmentForm
+                availableDoctors={doctors.filter((doctor) => doctor.active && !doctorIsInDepartment(doctor, assignmentDialog, departments))}
+                doctorId={assignmentDoctorId}
+                onDoctorChange={setAssignmentDoctorId}
+                busy={busy}
+                onSubmit={assignDoctor}
+                onCancel={() => setAssignmentDialog(null)}
+              />
+              <div className="admin-assigned-doctors">
+                <h3>Currently assigned</h3>
+                {doctors.filter((doctor) => doctorIsInDepartment(doctor, assignmentDialog, departments)).length
+                  ? <ul>{doctors.filter((doctor) => doctorIsInDepartment(doctor, assignmentDialog, departments)).map((doctor) => <li key={doctor.id}>{doctor.name}{doctor.active ? '' : ' (inactive)'}</li>)}</ul>
+                  : <p>No Doctors are currently assigned.</p>}
               </div>
-            </>
+            </AdminDialog>
+          )}
+          {contactDialog && (
+            <AdminDialog
+              title={contactDialog.contact ? `Edit emergency contact: ${contactDialog.contact.label}` : 'Add emergency contact'}
+              onClose={() => !busy && setContactDialog(null)}
+            >
+              <AdminEmergencyContactForm
+                contact={contactDialog.contact}
+                busy={busy}
+                onCancel={() => setContactDialog(null)}
+                onSubmit={async (event) => {
+                  const contact = contactDialog.contact
+                  const saved = await submitForm(
+                    event,
+                    contact ? `/admin/emergency-contacts/${contact.id}` : '/admin/emergency-contacts',
+                    contact ? 'patch' : 'post',
+                    contact ? 'Emergency contact updated.' : 'Emergency contact added.',
+                  )
+                  if (saved) setContactDialog(null)
+                }}
+              />
+            </AdminDialog>
+          )}
+          {confirmation && (
+            <AdminDialog title={`Confirm removal: ${confirmation.itemName}`} onClose={() => !busy && setConfirmation(null)}>
+              <div className="admin-confirm-content">
+                <p>{confirmation.message}</p>
+                {confirmation.blocked && <p className="admin-confirm-warning" role="alert">Move or deactivate the assigned active Doctors before removing this department.</p>}
+                <div className="admin-dialog-actions">
+                  <button
+                    className="button button-emergency"
+                    disabled={busy || confirmation.blocked}
+                    onClick={async () => {
+                      if (await confirmation.action()) setConfirmation(null)
+                    }}
+                    type="button"
+                  >
+                    {busy ? 'Removing…' : confirmation.blocked ? 'Reassign Doctors first' : 'Confirm removal'}
+                  </button>
+                  <button className="button button-outline" disabled={busy} onClick={() => setConfirmation(null)} type="button">{confirmation.blocked ? 'Close' : 'Cancel'}</button>
+                </div>
+              </div>
+            </AdminDialog>
           )}
     </AppShell>
   )

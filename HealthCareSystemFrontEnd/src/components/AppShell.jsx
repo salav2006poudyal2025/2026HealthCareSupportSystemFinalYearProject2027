@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import {
   Bell,
   ChevronRight,
@@ -14,6 +14,7 @@ import Brand from './Brand'
 export function AppShell({
   role,
   roleLabel,
+  userName,
   sections,
   activeSection,
   onSectionChange,
@@ -21,6 +22,15 @@ export function AppShell({
   children,
 }) {
   const [menuOpen, setMenuOpen] = useState(false)
+
+  useEffect(() => {
+    if (!menuOpen) return undefined
+    function closeOnEscape(event) {
+      if (event.key === 'Escape') setMenuOpen(false)
+    }
+    window.addEventListener('keydown', closeOnEscape)
+    return () => window.removeEventListener('keydown', closeOnEscape)
+  }, [menuOpen])
 
   function chooseSection(section) {
     onSectionChange(section)
@@ -67,8 +77,16 @@ export function AppShell({
           </button>
           <div className="app-breadcrumb"><span>SmartCare</span><ChevronRight size={14} /><strong>{activeSection}</strong></div>
           <div className="app-topbar-actions">
-            <span className="app-notification-icon" aria-label="Notifications"><Bell size={18} /><i /></span>
-            <span className="app-user-avatar" aria-label={`${roleLabel} account`}><UserRound size={18} /></span>
+            {userName && <span className="app-user-name" title={userName}>{userName}</span>}
+            <button
+              className="app-notification-icon"
+              type="button"
+              aria-label="View notifications"
+              onClick={() => document.querySelector('.notification-center')?.scrollIntoView({ behavior: 'smooth', block: 'start' })}
+            >
+              <Bell size={18} /><i />
+            </button>
+            <span className="app-user-avatar" aria-label={`${userName || roleLabel} account`}><UserRound size={18} /></span>
           </div>
         </header>
         <section className="app-content">{children}</section>

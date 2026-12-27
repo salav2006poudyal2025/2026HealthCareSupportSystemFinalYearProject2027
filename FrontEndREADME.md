@@ -181,6 +181,10 @@ There is no separate global state library.
 - React Router client-side routes for public, authentication, role dashboard,
   and external shared-record paths.
 - React Hook Form and Zod validate authentication and temporary-password flows.
+- Patient dashboard redesign includes an emergency banner, task-oriented quick
+  actions, accessible appointment statuses, and categorized AI triage results.
+- Role dashboards use the shared AppShell, responsive drawer navigation,
+  page headers, status badges, mobile-safe cards, and keyboard Escape handling.
 
 ### Known limitations and follow-up
 

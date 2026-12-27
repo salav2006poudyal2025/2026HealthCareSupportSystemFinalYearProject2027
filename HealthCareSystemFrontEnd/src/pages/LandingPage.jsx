@@ -48,13 +48,13 @@ export default function LandingPage() {
               <div className="dashboard-top">
                 <div>
                   <span className="card-overline">YOUR HEALTH SNAPSHOT</span>
-                  <h3>Good morning, Alex <span>✦</span></h3>
+                  <h3>Care workspace <span>✦</span></h3>
                 </div>
                 <div className="avatar">A</div>
               </div>
               <div className="wellness-panel">
                 <div className="wellness-icon"><Icon name="heart" size={19} /></div>
-                <div className="wellness-copy"><span>Wellness check-in</span><strong>How are you feeling today?</strong></div>
+                <div className="wellness-copy"><span>Symptom guidance</span><strong>Review your next steps</strong></div>
                 <span className="panel-arrow"><Icon name="arrow" size={16} /></span>
               </div>
               <div className="dashboard-label">YOUR CARE, AT A GLANCE</div>
