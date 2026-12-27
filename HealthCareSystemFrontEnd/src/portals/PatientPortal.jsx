@@ -4,12 +4,33 @@ import 'leaflet/dist/leaflet.css'
 import api from '../api'
 import NotificationCenter from './NotificationCenter'
 import { openPrivateDocument, signOut, usePortalGuard } from './portalUtils'
+import { AppShell } from '../components/AppShell'
+import { PageHeader } from '../components/UI'
 
 const sections = ['Dashboard', 'My Profile', 'AI Health Assistant', 'Medical Records', 'Find Doctors', 'My Appointments', 'Clinical Updates', 'Emergency']
 const weekdays = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday']
 
 function messageFrom(error, fallback) {
   return error.response?.data?.message || fallback
+}
+
+function distanceInKm(origin, destination) {
+  if (!origin || !destination) return null
+  const radians = (degrees) => degrees * Math.PI / 180
+  const earthRadiusKm = 6371
+  const latitudeDistance = radians(destination.latitude - origin.latitude)
+  const longitudeDistance = radians(destination.longitude - origin.longitude)
+  const a =
+    Math.sin(latitudeDistance / 2) ** 2 +
+    Math.cos(radians(origin.latitude)) *
+      Math.cos(radians(destination.latitude)) *
+      Math.sin(longitudeDistance / 2) ** 2
+  return earthRadiusKm * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a))
+}
+
+function telHref(number) {
+  const digits = String(number || '').replace(/[^\d+]/g, '')
+  return digits ? `tel:${digits}` : null
 }
 
 export default function PatientPortal() {
@@ -294,7 +315,8 @@ export default function PatientPortal() {
     }
   }
 
-  async function findNearby(kind = 'all', overrides = null) {
+  async function findNearby(kind = 'all', overrides = null, useExistingLocation = false) {
+    if (useExistingLocation && location) overrides = location
     setError('')
     setNotice('')
     setLocationName('')
@@ -390,30 +412,42 @@ export default function PatientPortal() {
   if (authorized === 'unavailable') return <p className="portal-loading" role="alert">The Patient portal could not connect to the backend.</p>
 
   return (
-    <main className="portal-page">
-      <header className="portal-header">
-        <a className="brand" href="/" aria-label="SmartCare home"><span className="brand-mark"><span /></span><span>Smart<span className="brand-accent">Care</span></span></a>
-        <span className="portal-role">Patient portal</span>
-        <button className="button button-outline" onClick={() => signOut('/patient/sign-in')} type="button">Sign out</button>
-      </header>
-      <div className="portal-layout">
-        <nav className="portal-nav" aria-label="Patient sections">
-          {sections.map((item) => <button className={section === item ? 'active' : ''} key={item} onClick={() => setSection(item)} type="button">{item}</button>)}
-        </nav>
-        <section className="portal-content">
-          <span className="section-kicker">PATIENT PORTAL</span>
-          <h1>{section}</h1>
+    <AppShell
+      role="patient"
+      roleLabel="Patient"
+      sections={sections}
+      activeSection={section}
+      onSectionChange={setSection}
+      onSignOut={() => signOut('/patient/sign-in')}
+    >
+      <PageHeader eyebrow="PATIENT WORKSPACE" title={section} description="Keep your care, records, and support in one place." />
           {error && <p className="portal-error" role="alert">{error}</p>}
           {notice && <p className="portal-notice" role="status">{notice}</p>}
           <NotificationCenter onNotification={handleNotification} signInPath="/patient/sign-in" />
 
           {section === 'Dashboard' && (
-            <div className="portal-grid">
-              <article className="portal-card"><h2>Appointments</h2><strong>{appointments.length}</strong><p>Requests and responses</p></article>
-              <article className="portal-card"><h2>Medical records</h2><strong>{documents.length}</strong><p>Your uploaded documents</p></article>
-              <article className="portal-card"><h2>Clinical updates</h2><strong>{updates.length}</strong><p>Notes shared by your care team</p></article>
-              <article className="portal-card"><h2>Emergency contact</h2><p>{emergency?.emergencyNumber || 'No hospital emergency number configured'}</p></article>
-            </div>
+            <>
+              <article className="dashboard-welcome">
+                <div>
+                  <span>PERSONAL HEALTH WORKSPACE</span>
+                  <h2>Good to see you.</h2>
+                  <p>Review your care information and continue where you left off.</p>
+                </div>
+                <button className="button button-primary" type="button" onClick={() => setSection('AI Health Assistant')}>Start symptom guidance</button>
+              </article>
+              <div className="quick-actions" aria-label="Patient quick actions">
+                <button type="button" onClick={() => setSection('Medical Records')}><strong>Upload record</strong><span>Add a private document</span></button>
+                <button type="button" onClick={() => setSection('My Appointments')}><strong>Request appointment</strong><span>Choose a care provider</span></button>
+                <button type="button" onClick={() => setSection('Clinical Updates')}><strong>Clinical updates</strong><span>Review care team notes</span></button>
+                <button type="button" onClick={() => setSection('Emergency')}><strong>Emergency support</strong><span>Find urgent help nearby</span></button>
+              </div>
+              <div className="portal-grid">
+                <article className="portal-card"><h2>Appointments</h2><strong>{appointments.length}</strong><p>Requests and responses</p></article>
+                <article className="portal-card"><h2>Medical records</h2><strong>{documents.length}</strong><p>Your uploaded documents</p></article>
+                <article className="portal-card"><h2>Clinical updates</h2><strong>{updates.length}</strong><p>Notes shared by your care team</p></article>
+                <article className="portal-card"><h2>Emergency contact</h2><p>{emergency?.emergencyNumber || 'No hospital emergency number configured'}</p></article>
+              </div>
+            </>
           )}
 
           {section === 'My Profile' && profile && (
@@ -552,12 +586,12 @@ export default function PatientPortal() {
                 <h2>Emergency support</h2>
                 <p>If you may be experiencing a medical emergency, seek immediate professional help.</p>
                 {emergency?.emergencyNumber
-                  ? <a className="button button-primary" href={`tel:${encodeURIComponent(emergency.emergencyNumber)}`}>Call {emergency.emergencyLabel || 'hospital emergency'}: {emergency.emergencyNumber}</a>
+                  ? <a className="button button-primary" href={telHref(emergency.emergencyNumber)}>Call {emergency.emergencyLabel || 'hospital emergency'}: {emergency.emergencyNumber}</a>
                   : <p>No hospital emergency number has been configured. Contact your local emergency service directly.</p>}
                 <button className="button button-primary" onClick={() => findNearby('all')} type="button" disabled={busy}>{busy ? 'Finding…' : 'Use my current location'}</button>
                 <div className="portal-actions">
-                  <button className="button button-outline" onClick={() => findNearby('hospital')} type="button" disabled={busy}>Find nearby hospitals</button>
-                  <button className="button button-outline" onClick={() => findNearby('pharmacy')} type="button" disabled={busy}>Find nearby pharmacies</button>
+                  <button className="button button-outline" onClick={() => findNearby('hospital', null, true)} type="button" disabled={busy}>Find nearby hospitals</button>
+                  <button className="button button-outline" onClick={() => findNearby('pharmacy', null, true)} type="button" disabled={busy}>Find nearby pharmacies</button>
                 </div>
                 <form className="portal-form" onSubmit={searchPlace}>
                   <h3>Search for a place</h3>
@@ -580,14 +614,15 @@ export default function PatientPortal() {
               {location && !places.length && <p className="portal-empty">No nearby facilities were returned by OpenStreetMap.</p>}
               {places.map((place) => (
                 <article className="portal-card portal-list-row" key={`${place.type}-${place.id}`}>
-                  <span>{place.name} · {place.type}</span>
+                  <span>
+                    {place.name} · {place.type}
+                    {distanceInKm(location, place) !== null && ` · ${distanceInKm(location, place).toFixed(1)} km away`}
+                  </span>
                   <a href={`https://www.openstreetmap.org/?mlat=${place.latitude}&mlon=${place.longitude}#map=17/${place.latitude}/${place.longitude}`} target="_blank" rel="noreferrer">Directions</a>
                 </article>
               ))}
             </div>
           )}
-        </section>
-      </div>
-    </main>
+    </AppShell>
   )
 }

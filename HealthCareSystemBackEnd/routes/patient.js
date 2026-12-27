@@ -442,7 +442,7 @@ router.get("/places", placesLimiter, async (req, res, next) => {
       .join("")});out center tags 30;`;
     const response = await fetch("https://overpass-api.de/api/interpreter", {
       method: "POST",
-      headers: { "Content-Type": "application/x-www-form-urlencoded", "User-Agent": "HealthcareSystemFYP/1.0" },
+      headers: { "Content-Type": "application/x-www-form-urlencoded", "User-Agent": "SmartCare/1.0 (Healthcare System academic project)" },
       body: new URLSearchParams({ data: query }),
       signal: AbortSignal.timeout(20000),
     });
@@ -484,42 +484,8 @@ router.get("/reverse-geocode", placesLimiter, async (req, res, next) => {
       lon: String(input.longitude),
       zoom: "16",
     });
-
-    router.get("/geocode", placesLimiter, async (req, res, next) => {
-      try {
-        const input = z.object({
-          query: z.string().trim().min(2).max(300),
-        }).parse(req.query);
-        const url = new URL("https://nominatim.openstreetmap.org/search");
-        url.search = new URLSearchParams({
-          format: "jsonv2",
-          q: input.query,
-          limit: "5",
-          addressdetails: "1",
-        });
-        const response = await fetch(url, {
-          headers: { "User-Agent": "HealthcareSystemFYP/1.0" },
-          signal: AbortSignal.timeout(10000),
-        });
-        if (!response.ok) return res.status(502).json({ message: "Place search is temporarily unavailable" });
-        const result = await response.json();
-        return res.json((result || []).map((place) => ({
-          latitude: Number(place.lat),
-          longitude: Number(place.lon),
-          displayName: place.display_name,
-        })).filter((place) =>
-          Number.isFinite(place.latitude) && Number.isFinite(place.longitude) && place.displayName
-        ));
-      } catch (error) {
-        if (error instanceof z.ZodError) return res.status(400).json({ message: "Enter a city, area, address, or place name" });
-        if (error.name === "TimeoutError" || error.name === "AbortError") {
-          return res.status(504).json({ message: "Place search timed out" });
-        }
-        return next(error);
-      }
-    });
     const response = await fetch(url, {
-      headers: { "User-Agent": "HealthcareSystemFYP/1.0" },
+      headers: { "User-Agent": "SmartCare/1.0 (Healthcare System academic project)" },
       signal: AbortSignal.timeout(10000),
     });
     if (!response.ok) return res.status(502).json({ message: "Location lookup is temporarily unavailable" });
@@ -529,6 +495,40 @@ router.get("/reverse-geocode", placesLimiter, async (req, res, next) => {
     if (error instanceof z.ZodError) return res.status(400).json({ message: "Invalid location" });
     if (error.name === "TimeoutError" || error.name === "AbortError") {
       return res.status(504).json({ message: "Location lookup timed out" });
+    }
+    return next(error);
+  }
+});
+
+router.get("/geocode", placesLimiter, async (req, res, next) => {
+  try {
+    const input = z.object({
+      query: z.string().trim().min(2).max(300),
+    }).parse(req.query);
+    const url = new URL("https://nominatim.openstreetmap.org/search");
+    url.search = new URLSearchParams({
+      format: "jsonv2",
+      q: input.query,
+      limit: "5",
+      addressdetails: "1",
+    });
+    const response = await fetch(url, {
+      headers: { "User-Agent": "SmartCare/1.0 (Healthcare System academic project)" },
+      signal: AbortSignal.timeout(10000),
+    });
+    if (!response.ok) return res.status(502).json({ message: "Place search is temporarily unavailable" });
+    const result = await response.json();
+    return res.json((result || []).map((place) => ({
+      latitude: Number(place.lat),
+      longitude: Number(place.lon),
+      displayName: place.display_name,
+    })).filter((place) =>
+      Number.isFinite(place.latitude) && Number.isFinite(place.longitude) && place.displayName
+    ));
+  } catch (error) {
+    if (error instanceof z.ZodError) return res.status(400).json({ message: "Enter a city, area, address, or place name" });
+    if (error.name === "TimeoutError" || error.name === "AbortError") {
+      return res.status(504).json({ message: "Place search timed out" });
     }
     return next(error);
   }

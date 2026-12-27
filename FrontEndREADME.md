@@ -176,6 +176,11 @@ There is no separate global state library.
   empty-list, and API-error presentation.
 - Patient Emergency geolocation, place-name fallback, hospital/pharmacy search,
   map markers, retry messaging, and SOS calling when configured.
+- Shared role dashboard shell with responsive sidebar/drawer navigation,
+  page headers, premium cards, status badges, quick actions, and mobile layouts.
+- React Router client-side routes for public, authentication, role dashboard,
+  and external shared-record paths.
+- React Hook Form and Zod validate authentication and temporary-password flows.
 
 ### Known limitations and follow-up
 

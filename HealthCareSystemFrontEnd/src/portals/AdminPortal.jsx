@@ -2,6 +2,8 @@ import { useCallback, useEffect, useState } from 'react'
 import api from '../api'
 import NotificationCenter from './NotificationCenter'
 import { signOut, usePortalGuard } from './portalUtils'
+import { AppShell } from '../components/AppShell'
+import { PageHeader } from '../components/UI'
 
 const sections = ['Dashboard', 'Doctors', 'Patients', 'Departments', 'Emergency contacts']
 
@@ -133,23 +135,15 @@ export default function AdminPortal() {
   if (authorized === 'unavailable') return <p className="portal-loading" role="alert">Admin portal could not connect to the backend.</p>
 
   return (
-    <main className="portal-page">
-      <header className="portal-header">
-        <a className="brand" href="/" aria-label="SmartCare home"><span className="brand-mark"><span /></span><span>Smart<span className="brand-accent">Care</span></span></a>
-        <span className="portal-role">Admin portal</span>
-        <button className="button button-outline" onClick={() => signOut('/admin/sign-in')} type="button">Sign out</button>
-      </header>
-      <div className="portal-layout">
-        <nav className="portal-nav" aria-label="Admin sections">
-          {sections.map((item) => (
-            <button className={section === item ? 'active' : ''} key={item} onClick={() => setSection(item)} type="button">
-              {item}
-            </button>
-          ))}
-        </nav>
-        <section className="portal-content">
-          <span className="section-kicker">ADMIN PORTAL</span>
-          <h1>{section}</h1>
+    <AppShell
+      role="admin"
+      roleLabel="Administrator"
+      sections={sections}
+      activeSection={section}
+      onSectionChange={setSection}
+      onSignOut={() => signOut('/admin/sign-in')}
+    >
+      <PageHeader eyebrow="ADMINISTRATION" title={section} description="Hospital accounts, departments, and emergency services." />
           {error && <p className="portal-error" role="alert">{error}</p>}
           {notice && <p className="portal-notice" role="status">{notice}</p>}
           <NotificationCenter signInPath="/admin/sign-in" />
@@ -162,13 +156,19 @@ export default function AdminPortal() {
 
           {section === 'Dashboard' && (
             stats ? (
-              <div className="admin-stat-grid">
-                <article><span>Total doctors</span><strong>{stats.doctors}</strong></article>
-                <article><span>Active doctors</span><strong>{stats.activeDoctors}</strong></article>
-                <article><span>Total patients</span><strong>{stats.patients}</strong></article>
-                <article><span>Active patients</span><strong>{stats.activePatients}</strong></article>
-                <article><span>Hospitals</span><strong>{stats.hospitals}</strong></article>
-              </div>
+              <>
+                <article className="dashboard-welcome">
+                  <div><span>HOSPITAL ADMINISTRATION</span><h2>Manage your care community.</h2><p>Coordinate accounts, departments, and emergency contacts.</p></div>
+                  <button className="button button-primary" type="button" onClick={() => setSection('Doctors')}>Manage Doctors</button>
+                </article>
+                <div className="admin-stat-grid">
+                  <article><span>Total doctors</span><strong>{stats.doctors}</strong></article>
+                  <article><span>Active doctors</span><strong>{stats.activeDoctors}</strong></article>
+                  <article><span>Total patients</span><strong>{stats.patients}</strong></article>
+                  <article><span>Active patients</span><strong>{stats.activePatients}</strong></article>
+                  <article><span>Hospitals</span><strong>{stats.hospitals}</strong></article>
+                </div>
+              </>
             ) : <p role="status">Loading hospital overview…</p>
           )}
 
@@ -278,8 +278,6 @@ export default function AdminPortal() {
               </div>
             </>
           )}
-        </section>
-      </div>
-    </main>
+    </AppShell>
   )
 }

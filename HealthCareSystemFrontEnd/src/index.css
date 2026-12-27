@@ -2,8 +2,18 @@
 
 :root {
   font-family: "DM Sans", "Segoe UI", sans-serif;
-  color: #18343e;
-  background: #fff;
+  color: #172b4d;
+  background: #f6f9fc;
+  --smartcare-navy: #142d4e;
+  --smartcare-blue: #2563eb;
+  --smartcare-teal: #0d9488;
+  --smartcare-bg: #f6f9fc;
+  --smartcare-text: #172b4d;
+  --smartcare-muted: #64748b;
+  --smartcare-border: #dfe7ef;
+  --smartcare-success: #15803d;
+  --smartcare-warning: #b45309;
+  --smartcare-error: #dc2626;
   font-synthesis: none;
   text-rendering: optimizeLegibility;
   -webkit-font-smoothing: antialiased;
@@ -39,7 +49,9 @@ a {
 
 button:focus-visible,
 a:focus-visible,
-input:focus-visible {
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible {
   outline: 3px solid rgba(31, 160, 151, .35);
   outline-offset: 3px;
 }

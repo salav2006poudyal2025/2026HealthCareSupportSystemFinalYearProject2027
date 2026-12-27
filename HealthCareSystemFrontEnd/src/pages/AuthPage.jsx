@@ -1,5 +1,7 @@
 import { useState } from 'react'
 import axios from 'axios'
+import { useForm } from 'react-hook-form'
+import { z } from 'zod'
 import api from '../api'
 import Brand from '../components/Brand'
 import Icon from '../components/Icon'
@@ -11,17 +13,29 @@ export default function AuthPage({ role }) {
   const [error, setError] = useState('')
   const [mustChangePassword, setMustChangePassword] = useState(false)
   const roleName = role.name
+  const signInSchema = z.object({
+    email: z.string().trim().email('Enter a valid email address'),
+    password: z.string().min(8, 'Password must be at least 8 characters'),
+  })
+  const passwordSchema = z.object({
+    currentPassword: z.string().min(8, 'Enter your current password'),
+    newPassword: z.string().min(12, 'New password must be at least 12 characters'),
+    confirmPassword: z.string().min(12, 'Confirm your new password'),
+  }).refine((values) => values.confirmPassword === values.newPassword, {
+    message: 'The new passwords do not match.',
+  })
+  const { register, handleSubmit } = useForm()
 
-  async function handleSubmit(event) {
-    event.preventDefault()
+  async function submitSignIn(values) {
     setError('')
     setLoading(true)
-    const formData = new FormData(event.currentTarget)
-    const credentials = {
-      email: formData.get('email'),
-      password: formData.get('password'),
-      role: role.key.toUpperCase(),
+    const validation = signInSchema.safeParse(values)
+    if (!validation.success) {
+      setError(validation.error.issues[0]?.message || 'Enter valid sign-in details.')
+      setLoading(false)
+      return
     }
+    const credentials = { ...validation.data, role: role.key.toUpperCase() }
 
     try {
       const { data } = await api.post('/auth/login', credentials)
@@ -62,8 +76,13 @@ export default function AuthPage({ role }) {
     const formData = new FormData(event.currentTarget)
     const currentPassword = formData.get('currentPassword')
     const newPassword = formData.get('newPassword')
-    if (newPassword !== formData.get('confirmPassword')) {
-      setError('The new passwords do not match.')
+    const validation = passwordSchema.safeParse({
+      currentPassword,
+      newPassword,
+      confirmPassword: formData.get('confirmPassword'),
+    })
+    if (!validation.success) {
+      setError(validation.error.issues[0]?.message || 'Check your password details.')
       return
     }
     setLoading(true)
@@ -116,11 +135,11 @@ export default function AuthPage({ role }) {
             </form>
           ) : (
             <>
-              <form className="auth-form" onSubmit={handleSubmit}>
-                <div className="form-field"><label htmlFor="email">Email address</label><input id="email" name="email" type="email" autoComplete="username" placeholder="you@example.com" required /></div>
+              <form className="auth-form" onSubmit={handleSubmit(submitSignIn)}>
+                <div className="form-field"><label htmlFor="email">Email address</label><input id="email" {...register('email')} type="email" autoComplete="username" placeholder="you@example.com" required /></div>
                 <div className="form-field">
                   <div className="label-row"><label htmlFor="password">Password</label></div>
-                  <div className="password-input"><input id="password" name="password" type={showPassword ? 'text' : 'password'} autoComplete="current-password" placeholder="Your password" minLength={8} required /><button type="button" aria-label={showPassword ? 'Hide password' : 'Show password'} onClick={() => setShowPassword((visible) => !visible)}><Icon name="eye" size={18} /></button></div>
+                  <div className="password-input"><input id="password" {...register('password')} type={showPassword ? 'text' : 'password'} autoComplete="current-password" placeholder="Your password" minLength={8} required /><button type="button" aria-label={showPassword ? 'Hide password' : 'Show password'} onClick={() => setShowPassword((visible) => !visible)}><Icon name="eye" size={18} /></button></div>
                 </div>
                 {error && <p className="auth-error" role="alert">{error}</p>}
                 <button className="button button-primary auth-submit" type="submit" disabled={loading}>

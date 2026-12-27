@@ -2,6 +2,8 @@ import { useCallback, useEffect, useState } from 'react'
 import api from '../api'
 import NotificationCenter from './NotificationCenter'
 import { openPrivateDocument, signOut, usePortalGuard } from './portalUtils'
+import { AppShell } from '../components/AppShell'
+import { PageHeader } from '../components/UI'
 
 const sections = ['Dashboard', 'Shared Patients', 'Appointments', 'Clinical Updates', 'Shared Documents']
 
@@ -114,29 +116,31 @@ export default function DoctorPortal() {
   if (authorized === 'unavailable') return <p className="portal-loading" role="alert">Doctor portal could not connect to the backend.</p>
 
   return (
-    <main className="portal-page">
-      <header className="portal-header">
-        <a className="brand" href="/" aria-label="SmartCare home"><span className="brand-mark"><span /></span><span>Smart<span className="brand-accent">Care</span></span></a>
-        <span className="portal-role">Doctor portal</span>
-        <button className="button button-outline" onClick={() => signOut('/doctor/sign-in')} type="button">Sign out</button>
-      </header>
-      <div className="portal-layout">
-        <nav className="portal-nav" aria-label="Doctor sections">
-          {sections.map((item) => <button className={section === item ? 'active' : ''} key={item} onClick={() => setSection(item)} type="button">{item}</button>)}
-        </nav>
-        <section className="portal-content">
-          <span className="section-kicker">DOCTOR PORTAL</span>
-          <h1>{section}</h1>
+    <AppShell
+      role="doctor"
+      roleLabel="Doctor"
+      sections={sections}
+      activeSection={section}
+      onSectionChange={setSection}
+      onSignOut={() => signOut('/doctor/sign-in')}
+    >
+      <PageHeader eyebrow="DOCTOR WORKSPACE" title={section} description="Secure, permission-aware care management." />
           {error && <p className="portal-error" role="alert">{error}</p>}
           {notice && <p className="portal-notice" role="status">{notice}</p>}
           <NotificationCenter onNotification={handleNotification} signInPath="/doctor/sign-in" />
 
           {section === 'Dashboard' && (stats ? (
-            <div className="portal-grid">
-              <article className="portal-card"><h2>Pending appointments</h2><strong>{stats.pendingAppointments}</strong></article>
-              <article className="portal-card"><h2>Patients sharing profile</h2><strong>{stats.sharedPatients}</strong></article>
-              <article className="portal-card"><h2>Clinical updates</h2><strong>{stats.clinicalUpdates}</strong></article>
-            </div>
+            <>
+              <article className="dashboard-welcome">
+                <div><span>CLINICAL WORKSPACE</span><h2>Care at a glance.</h2><p>Review appointments and patients who have granted profile access.</p></div>
+                <button className="button button-primary" type="button" onClick={() => setSection('Clinical Updates')}>Write an update</button>
+              </article>
+              <div className="portal-grid">
+                <article className="portal-card"><h2>Pending appointments</h2><strong>{stats.pendingAppointments}</strong></article>
+                <article className="portal-card"><h2>Authorized Patients</h2><strong>{stats.sharedPatients}</strong></article>
+                <article className="portal-card"><h2>Clinical updates</h2><strong>{stats.clinicalUpdates}</strong></article>
+              </div>
+            </>
           ) : <p role="status">Loading your overview…</p>)}
 
           {section === 'Shared Patients' && (
@@ -216,8 +220,6 @@ export default function DoctorPortal() {
               {!documents.length && <p className="portal-empty">No active documents have been shared with you.</p>}
             </div>
           )}
-        </section>
-      </div>
-    </main>
+    </AppShell>
   )
 }

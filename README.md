@@ -91,6 +91,9 @@ URLs and API paths were preserved.
   Patient list available to Doctors for clinical updates.
 - Browser geolocation, Nominatim place search, Overpass nearby-facility search,
   and an OpenStreetMap Leaflet map support the Patient Emergency experience.
+- The frontend uses React Router, Vite, Tailwind CSS, Lucide icons, Axios,
+  Leaflet/React Leaflet, reusable page-shell components, and a responsive
+  SmartCare healthcare design system.
 
 See [FrontEndREADME.md](./FrontEndREADME.md) for the UI and client details and
 [BackEndREADME.md](./BackEndREADME.md) for API routes, data models, and server
