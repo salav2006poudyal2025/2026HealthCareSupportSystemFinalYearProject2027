@@ -1,5 +1,7 @@
 # Healthcare System
 
+> Visible application name: **SmartCare**. “Healthcare System” remains the academic project topic.
+
 ## Project overview
 
 Healthcare System is a final-year project for coordinating patient, doctor, and
@@ -85,6 +87,10 @@ URLs and API paths were preserved.
   configuration; otherwise the API returns `503`.
 - JWT authentication, role checks, password hashing, rate limits, audit events,
   private document access checks, and authenticated Socket.IO notifications.
+- Active, hospital-matched Patient profile permissions determine the authorized
+  Patient list available to Doctors for clinical updates.
+- Browser geolocation, Nominatim place search, Overpass nearby-facility search,
+  and an OpenStreetMap Leaflet map support the Patient Emergency experience.
 
 See [FrontEndREADME.md](./FrontEndREADME.md) for the UI and client details and
 [BackEndREADME.md](./BackEndREADME.md) for API routes, data models, and server

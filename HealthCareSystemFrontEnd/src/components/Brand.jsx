@@ -1,8 +1,8 @@
 export default function Brand({ light = false }) {
   return (
-    <a className={`brand ${light ? 'brand-light' : ''}`} href="/" aria-label="Healthcare System home">
+    <a className={`brand ${light ? 'brand-light' : ''}`} href="/" aria-label="SmartCare home">
       <span className="brand-mark"><span /></span>
-      <span>health<span className="brand-accent">care</span><small className="brand-system">system</small></span>
+      <span>Smart<span className="brand-accent">Care</span></span>
     </a>
   )
 }

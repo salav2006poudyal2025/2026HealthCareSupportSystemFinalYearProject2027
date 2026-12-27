@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import api from '../api'
 import { openPrivateDocument } from './portalUtils'
+import Brand from '../components/Brand'
 
 export default function SharedRecordsPage({ token }) {
   const [accessToken, setAccessToken] = useState('')
@@ -56,6 +57,7 @@ export default function SharedRecordsPage({ token }) {
   return (
     <main className="shared-record-page">
       <section className="portal-card">
+        <Brand />
         <span className="section-kicker">SECURE RECORD SHARING</span>
         <h1>Shared medical records</h1>
         {!accessToken && (

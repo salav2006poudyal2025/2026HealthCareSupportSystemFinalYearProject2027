@@ -32,13 +32,20 @@ async function hasProfilePermission(doctor, patientId) {
 
 router.get("/dashboard", async (req, res, next) => {
   try {
+    const authorizedPatientIds = await PatientAccessPermission.find({
+      doctorId: req.user.id,
+      permissionType: "PROFILE",
+      revokedAt: null,
+    }).distinct("patientId");
+    const sharedPatientCount = await User.countDocuments({
+      _id: { $in: authorizedPatientIds },
+      role: "PATIENT",
+      active: true,
+      hospitalId: req.user.hospitalId,
+    });
     const [pendingAppointments, sharedPatients, clinicalUpdates] = await Promise.all([
       Appointment.countDocuments({ doctorId: req.user.id, hospitalId: req.user.hospitalId, status: "PENDING" }),
-      PatientAccessPermission.countDocuments({
-        doctorId: req.user.id,
-        permissionType: "PROFILE",
-        revokedAt: null,
-      }),
+      Promise.resolve(sharedPatientCount),
       ClinicalUpdate.countDocuments({ doctorId: req.user.id, hospitalId: req.user.hospitalId }),
     ]);
     return res.json({ pendingAppointments, sharedPatients, clinicalUpdates });
@@ -54,12 +61,35 @@ router.get("/patients", async (req, res, next) => {
       permissionType: "PROFILE",
       revokedAt: null,
     }).select("patientId");
-    const patientIds = permissions.map(({ patientId }) => patientId);
+    const patientIds = [...new Set(permissions.map(({ patientId }) => String(patientId)))];
+    // The permission is the source of truth. Do not require a profile document
+    // to exist, because Patients are still eligible for clinical updates before
+    // they complete every optional profile field.
+    const patients = await User.find({
+      _id: { $in: patientIds },
+      role: "PATIENT",
+      active: true,
+      hospitalId: req.user.hospitalId,
+    }).select("name email");
     const profiles = await PatientProfile.find({
-      patientId: { $in: patientIds },
+      patientId: { $in: patients.map(({ _id }) => _id) },
       hospitalId: req.user.hospitalId,
     }).populate("patientId", "name email");
-    return res.json(profiles);
+    const profilesByPatientId = new Map(
+      profiles.map((profile) => [String(profile.patientId?._id || profile.patientId), profile])
+    );
+    const eligiblePatients = patients.map((patient) => {
+      const profile = profilesByPatientId.get(String(patient._id));
+      return profile
+        ? profile
+        : {
+            patientId: patient,
+            allergies: [],
+            medications: [],
+            chronicConditions: [],
+          };
+    });
+    return res.json(eligiblePatients);
   } catch (error) {
     return next(error);
   }

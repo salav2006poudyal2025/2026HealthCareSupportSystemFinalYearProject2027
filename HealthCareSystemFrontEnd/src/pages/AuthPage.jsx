@@ -135,7 +135,7 @@ export default function AuthPage({ role }) {
             </>
           )}
         </div>
-        <p className="auth-disclaimer">Healthcare System is not a substitute for emergency services or professional medical advice.</p>
+        <p className="auth-disclaimer">SmartCare is not a substitute for emergency services or professional medical advice.</p>
       </section>
     </main>
   )

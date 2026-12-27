@@ -1,5 +1,8 @@
 # Backend Report
 
+The API continues to use the existing Healthcare System project and directory
+names. SmartCare is the visible application name.
+
 ## Purpose and current state
 
 The backend is a CommonJS Node.js API built with Express 5 and Mongoose. It

@@ -7,7 +7,7 @@ const sections = ['Dashboard', 'Doctors', 'Patients', 'Departments', 'Emergency 
 
 function messageFrom(error, fallback) {
   if (error.response?.data?.message) return error.response.data.message
-  if (!error.response) return 'Unable to connect to the healthcare server.'
+  if (!error.response) return 'Unable to connect to the SmartCare server.'
   return fallback
 }
 
@@ -135,7 +135,7 @@ export default function AdminPortal() {
   return (
     <main className="portal-page">
       <header className="portal-header">
-        <a className="brand" href="/">health<span className="brand-accent">care</span><small className="brand-system">system</small></a>
+        <a className="brand" href="/" aria-label="SmartCare home"><span className="brand-mark"><span /></span><span>Smart<span className="brand-accent">Care</span></span></a>
         <span className="portal-role">Admin portal</span>
         <button className="button button-outline" onClick={() => signOut('/admin/sign-in')} type="button">Sign out</button>
       </header>

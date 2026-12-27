@@ -80,7 +80,7 @@ export default function LandingPage() {
           <div className="intro-content">
             <h2>Care is better when<br />everything <span>connects.</span></h2>
             <div className="intro-text">
-              <p>Healthcare System brings your care essentials together, so you can spend less time tracking things down and more time focused on feeling your best.</p>
+              <p>SmartCare brings your care essentials together, so you can spend less time tracking things down and more time focused on feeling your best.</p>
               <a className="inline-link" href="#features">Get to know the platform <Icon name="arrow" size={16} /></a>
             </div>
           </div>
@@ -114,7 +114,7 @@ export default function LandingPage() {
         <div className="page-wrap">
           <div className="roles-heading">
             <div className="section-kicker">A PLACE FOR EVERYONE</div>
-            <h2>How will you use <span>Healthcare?</span></h2>
+            <h2>How will you use <span>SmartCare?</span></h2>
             <p>Choose your role to get started with the experience made for you.</p>
           </div>
           <div className="role-grid">
@@ -135,7 +135,7 @@ export default function LandingPage() {
               </article>
             ))}
           </div>
-          <div className="role-help"><span>Not sure where to start?</span> <a href="#how-it-works">Learn how Healthcare System works <Icon name="arrow" size={14} /></a></div>
+          <div className="role-help"><span>Not sure where to start?</span> <a href="#how-it-works">Learn how SmartCare works <Icon name="arrow" size={14} /></a></div>
         </div>
       </section>
 
@@ -143,7 +143,7 @@ export default function LandingPage() {
         <div className="page-wrap footer-content">
           <div><Brand light /><p>Connected care, made a little simpler.</p></div>
           <div className="footer-links"><a href="#features">Features</a><a href="#roles">Get started</a><a href="#how-it-works">About the platform</a></div>
-          <div className="footer-bottom"><span>© {new Date().getFullYear()} Healthcare System</span><span>AI guidance is informational and is not a substitute for professional medical advice.</span></div>
+          <div className="footer-bottom"><span>© {new Date().getFullYear()} SmartCare</span><span>AI guidance is informational and is not a substitute for professional medical advice.</span></div>
         </div>
       </footer>
     </main>

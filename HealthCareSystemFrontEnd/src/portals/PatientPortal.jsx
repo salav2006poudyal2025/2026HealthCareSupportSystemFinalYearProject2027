@@ -33,7 +33,7 @@ export default function PatientPortal() {
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
   const [busy, setBusy] = useState(false)
-  const [manualLocation, setManualLocation] = useState({ latitude: '', longitude: '' })
+  const [manualPlace, setManualPlace] = useState('')
 
   const load = useCallback(async () => {
     setError('')
@@ -294,7 +294,7 @@ export default function PatientPortal() {
     }
   }
 
-  async function findNearby(overrides = null) {
+  async function findNearby(kind = 'all', overrides = null) {
     setError('')
     setNotice('')
     setLocationName('')
@@ -317,7 +317,7 @@ export default function PatientPortal() {
       setLocation(nextLocation)
       try {
         const [placesResult, addressResult] = await Promise.allSettled([
-          api.get('/patient/places', { params: { ...nextLocation, kind: 'all', radius: 5000 } }),
+          api.get('/patient/places', { params: { ...nextLocation, kind, radius: 5000 } }),
           api.get('/patient/reverse-geocode', { params: nextLocation }),
         ])
         if (placesResult.status === 'fulfilled') setPlaces(placesResult.value.data)
@@ -334,7 +334,7 @@ export default function PatientPortal() {
       setLocation(nextLocation)
       try {
         const [placesResult, addressResult] = await Promise.allSettled([
-          api.get('/patient/places', { params: { ...nextLocation, kind: 'all', radius: 5000 } }),
+          api.get('/patient/places', { params: { ...nextLocation, kind, radius: 5000 } }),
           api.get('/patient/reverse-geocode', { params: nextLocation }),
         ])
         const errors = []
@@ -348,8 +348,42 @@ export default function PatientPortal() {
       }
     }, (geoError) => {
       setBusy(false)
-      setError(geoError.code === 1 ? 'Location permission was denied. Enable it to search nearby facilities.' : 'Your current location could not be determined.')
+      if (geoError.code === 1) {
+        setError('Location access was denied. You can search for a location manually.')
+      } else if (geoError.code === 3) {
+        setError('The location request timed out. Retry or search by place name.')
+      } else {
+        setError('Your location is unavailable. Retry or search by place name.')
+      }
     }, { enableHighAccuracy: false, timeout: 10000, maximumAge: 60000 })
+  }
+
+  async function searchPlace(event) {
+    event.preventDefault()
+    const query = manualPlace.trim()
+    if (query.length < 2) {
+      setError('Enter a city, area, address, or place name.')
+      return
+    }
+    setBusy(true)
+    setError('')
+    setNotice('')
+    setPlaces([])
+    try {
+      const { data } = await api.get('/patient/geocode', { params: { query } })
+      if (!data.length) {
+        setError('No matching place was found. Try a nearby city or a more specific address.')
+        return
+      }
+      const place = data[0]
+      setLocation(place)
+      setLocationName(place.displayName)
+      await findNearby('all', place)
+    } catch (requestError) {
+      setError(messageFrom(requestError, 'Place search is unavailable. Try again or use the map search option.'))
+    } finally {
+      setBusy(false)
+    }
   }
 
   if (authorized === 'loading') return <p className="portal-loading">Verifying Patient session…</p>
@@ -358,7 +392,7 @@ export default function PatientPortal() {
   return (
     <main className="portal-page">
       <header className="portal-header">
-        <a className="brand" href="/">health<span className="brand-accent">care</span><small className="brand-system">system</small></a>
+        <a className="brand" href="/" aria-label="SmartCare home"><span className="brand-mark"><span /></span><span>Smart<span className="brand-accent">Care</span></span></a>
         <span className="portal-role">Patient portal</span>
         <button className="button button-outline" onClick={() => signOut('/patient/sign-in')} type="button">Sign out</button>
       </header>
@@ -520,15 +554,15 @@ export default function PatientPortal() {
                 {emergency?.emergencyNumber
                   ? <a className="button button-primary" href={`tel:${encodeURIComponent(emergency.emergencyNumber)}`}>Call {emergency.emergencyLabel || 'hospital emergency'}: {emergency.emergencyNumber}</a>
                   : <p>No hospital emergency number has been configured. Contact your local emergency service directly.</p>}
-                <button className="button button-outline" onClick={findNearby} type="button" disabled={busy}>{busy ? 'Finding…' : 'Find nearby hospitals and pharmacies'}</button>
-                <form className="portal-form" onSubmit={(event) => {
-                  event.preventDefault()
-                  findNearby(manualLocation)
-                }}>
-                  <h3>Enter a location manually</h3>
-                  <label>Latitude<input type="number" min="-90" max="90" step="0.000001" value={manualLocation.latitude} onChange={(event) => setManualLocation((current) => ({ ...current, latitude: event.target.value }))} required /></label>
-                  <label>Longitude<input type="number" min="-180" max="180" step="0.000001" value={manualLocation.longitude} onChange={(event) => setManualLocation((current) => ({ ...current, longitude: event.target.value }))} required /></label>
-                  <button className="button button-soft" type="submit" disabled={busy}>Search this location</button>
+                <button className="button button-primary" onClick={() => findNearby('all')} type="button" disabled={busy}>{busy ? 'Finding…' : 'Use my current location'}</button>
+                <div className="portal-actions">
+                  <button className="button button-outline" onClick={() => findNearby('hospital')} type="button" disabled={busy}>Find nearby hospitals</button>
+                  <button className="button button-outline" onClick={() => findNearby('pharmacy')} type="button" disabled={busy}>Find nearby pharmacies</button>
+                </div>
+                <form className="portal-form" onSubmit={searchPlace}>
+                  <h3>Search for a place</h3>
+                  <label>City, area, address, or place name<input type="text" value={manualPlace} onChange={(event) => setManualPlace(event.target.value)} minLength="2" maxLength="300" placeholder="e.g. Kathmandu, Nepal" required /></label>
+                  <button className="button button-soft" type="submit" disabled={busy}>Search this place</button>
                 </form>
                 {locationName && <p>{locationName}</p>}
               </article>

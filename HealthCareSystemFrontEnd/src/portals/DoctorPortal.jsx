@@ -19,6 +19,7 @@ export default function DoctorPortal() {
   const [selectedProfile, setSelectedProfile] = useState(null)
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
+  const [busy, setBusy] = useState(false)
 
   const load = useCallback(async () => {
     try {
@@ -65,14 +66,24 @@ export default function DoctorPortal() {
 
   async function submitClinicalUpdate(event) {
     event.preventDefault()
+    if (busy) return
     const form = event.currentTarget
     const values = Object.fromEntries(new FormData(form))
+    if (!values.patientId || values.content.trim().length < 3) {
+      setError('Choose an authorized Patient and enter at least 3 characters.')
+      return
+    }
+    setBusy(true)
+    setError('')
+    setNotice('')
     try {
       await api.post(`/doctor/patients/${values.patientId}/clinical-updates`, { content: values.content })
       setNotice('Clinical update saved and Patient notified.')
       form.reset()
     } catch (requestError) {
       setError(messageFrom(requestError, 'Clinical update could not be saved.'))
+    } finally {
+      setBusy(false)
     }
   }
 
@@ -105,7 +116,7 @@ export default function DoctorPortal() {
   return (
     <main className="portal-page">
       <header className="portal-header">
-        <a className="brand" href="/">health<span className="brand-accent">care</span><small className="brand-system">system</small></a>
+        <a className="brand" href="/" aria-label="SmartCare home"><span className="brand-mark"><span /></span><span>Smart<span className="brand-accent">Care</span></span></a>
         <span className="portal-role">Doctor portal</span>
         <button className="button button-outline" onClick={() => signOut('/doctor/sign-in')} type="button">Sign out</button>
       </header>
@@ -145,7 +156,7 @@ export default function DoctorPortal() {
                   )}
                 </article>
               ))}
-              {!patients.length && <p className="portal-empty">No Patients have shared profile access.</p>}
+              {!patients.length && <p className="portal-empty">No authorized patients available. Patients must grant profile access before you can create clinical updates.</p>}
             </div>
           )}
 
@@ -186,9 +197,10 @@ export default function DoctorPortal() {
             <div className="portal-stack">
               <form className="portal-form portal-card" onSubmit={submitClinicalUpdate}>
                 <h2>Write a clinical update</h2>
-                <label>Authorized Patient<select name="patientId" required defaultValue=""><option value="">Choose Patient</option>{patients.map((profile) => <option key={profile.patientId.id} value={profile.patientId.id}>{profile.patientId.name}</option>)}</select></label>
+                <label>Authorized Patient<select name="patientId" required defaultValue=""><option value="">Choose Patient</option>{patients.map((profile) => <option key={profile.patientId?.id || profile.patientId?._id} value={profile.patientId?.id || profile.patientId?._id}>{profile.patientId?.name || 'Patient'}</option>)}</select></label>
                 <label>Consultation summary / follow-up<textarea name="content" minLength="3" maxLength="5000" required /></label>
-                <button className="button button-primary" type="submit">Save and notify Patient</button>
+                {!patients.length && <p className="portal-empty">No authorized patients available. Patients must grant profile access before you can create clinical updates.</p>}
+                <button className="button button-primary" type="submit" disabled={busy || !patients.length}>{busy ? 'Saving…' : 'Save and notify Patient'}</button>
               </form>
             </div>
           )}

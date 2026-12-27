@@ -1,5 +1,8 @@
 # Frontend Report
 
+The visible application is branded **SmartCare**. “Healthcare System” remains
+the academic project topic name where that distinction is documented.
+
 ## Purpose and current state
 
 The frontend is a Vite-built React single-page application for Admin, Doctor,
@@ -167,6 +170,12 @@ There is no separate global state library.
   flows.
 - Axios bearer authentication, error/loading presentation, and live
   notification client.
+- SmartCare branding across the landing page, authentication, role dashboards,
+  and shared-record page.
+- Authorized Doctor Patient selection for clinical updates, including loading,
+  empty-list, and API-error presentation.
+- Patient Emergency geolocation, place-name fallback, hospital/pharmacy search,
+  map markers, retry messaging, and SOS calling when configured.
 
 ### Known limitations and follow-up
 
