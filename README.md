@@ -199,9 +199,10 @@ credentials in a `VITE_*` variable.
   lookup.
 - Doctor appointment responses, authorized Patient profile views, and clinical
   updates.
-- Medical record metadata, signature-checked uploads, private delivery,
-  archival, and secure share-link flows are implemented but require configured
-  Cloudinary to exercise real file delivery.
+- Real Cloudinary authentication, synthetic PDF/PNG private upload, Patient
+  download, Doctor sharing/revocation, external link access/revocation, and
+  archive cleanup have been executed against the configured Cloudinary and
+  MongoDB services.
 - Backend rate limiting, request validation, audit records, security headers,
   and authenticated Socket.IO notification delivery.
 
@@ -226,8 +227,8 @@ credentials in a `VITE_*` variable.
 - The previous report also noted a transient Atlas TLS handshake failure in a
   fresh process. Its cause was not established; investigate if it recurs and
   do not disable TLS verification as a workaround.
-- Configure Cloudinary and test real private upload, authorized download,
-  sharing, and revocation.
+- Cloudinary live integration is verified with synthetic accounts and files;
+  continue to use synthetic test data and do not upload real medical records.
 - Complete Patient account/profile acceptance testing and Doctor appointment
   decline cases with synthetic accounts.
 - Configure Groq only after deciding whether symptom/profile data may be sent
@@ -259,3 +260,51 @@ credentials in a `VITE_*` variable.
   this session design before production deployment.
 - OpenStreetMap services are third-party dependencies for nearby facility
   search and geocoding; their availability and use policies apply.
+
+## Requirements and verification matrix
+
+| Feature | Frontend | Backend | Testing status | Remaining work |
+|---|---|---|---|---|
+| Admin-created Doctor and Patient accounts | `VERIFIED COMPLETE` | `VERIFIED COMPLETE` | `IMPLEMENTED BUT UNVERIFIED` | Add live database end-to-end account tests |
+| Role-based login and password change | `VERIFIED COMPLETE` | `VERIFIED COMPLETE` | `VERIFIED COMPLETE` | Component test for mismatch; database login test |
+| Patient profile, allergies, medications | `VERIFIED COMPLETE` | `VERIFIED COMPLETE` | `IMPLEMENTED BUT UNVERIFIED` | Database persistence/browser acceptance |
+| Groq symptom triage | `VERIFIED COMPLETE` | `VERIFIED COMPLETE` | `IMPLEMENTED BUT UNVERIFIED` | Synthetic/provider tests; clinician review |
+| Exactly four triage recommendations | `VERIFIED COMPLETE` | `VERIFIED COMPLETE` | `IMPLEMENTED BUT UNVERIFIED` | Add automated response fixtures |
+| Medical PDF/image upload | `VERIFIED COMPLETE` | `VERIFIED COMPLETE` | `VERIFIED COMPLETE` | Real Cloudinary live synthetic test passed |
+| Document viewing, sharing, revocation | `VERIFIED COMPLETE` | `VERIFIED COMPLETE` | `VERIFIED COMPLETE` | Real Cloudinary live synthetic test passed |
+| External expiring secure links | `VERIFIED COMPLETE` | `VERIFIED COMPLETE` | `IMPLEMENTED BUT UNVERIFIED` | Browser and expiry test |
+| Appointment requests | `VERIFIED COMPLETE` | `VERIFIED COMPLETE` | `IMPLEMENTED BUT UNVERIFIED` | Live database workflow test |
+| Doctor accept/decline with guidance | `VERIFIED COMPLETE` | `VERIFIED COMPLETE` | `IMPLEMENTED BUT UNVERIFIED` | Live database workflow test |
+| Clinical updates, bookmark, hide | `VERIFIED COMPLETE` | `VERIFIED COMPLETE` | `IMPLEMENTED BUT UNVERIFIED` | Live permission/revocation test |
+| Profile/document permission revocation | `VERIFIED COMPLETE` | `VERIFIED COMPLETE` | `IMPLEMENTED BUT UNVERIFIED` | Direct unauthorized API test |
+| Doctor, Patient, Department management | `VERIFIED COMPLETE` | `VERIFIED COMPLETE` | `IMPLEMENTED BUT UNVERIFIED` | Browser lifecycle tests |
+| Emergency contacts and Emergency page | `VERIFIED COMPLETE` | `VERIFIED COMPLETE` | `IMPLEMENTED BUT UNVERIFIED` | Live map and geolocation browser test |
+| Nearby pharmacy/hospital lookup | `VERIFIED COMPLETE` | `VERIFIED COMPLETE` | `IMPLEMENTED BUT UNVERIFIED` | Real external API test |
+| Manual location fallback | `VERIFIED COMPLETE` | `VERIFIED COMPLETE` | `IMPLEMENTED BUT UNVERIFIED` | Browser location-denied test |
+| Socket.IO notifications | `VERIFIED COMPLETE` | `VERIFIED COMPLETE` | `IMPLEMENTED BUT UNVERIFIED` | Live reconnection test |
+
+Status meanings: `VERIFIED COMPLETE` means source and executed checks support the
+claim; `IMPLEMENTED BUT UNVERIFIED` means code exists but live end-to-end evidence
+is unavailable; `BLOCKED` means credentials or external access are required.
+
+## Verification commands
+
+```powershell
+Set-Location .\HealthCareSystemBackEnd
+npm test
+npm audit
+npm audit --omit=dev
+
+Set-Location ..\HealthCareSystemFrontEnd
+npm test
+npm run lint
+npm run build
+```
+
+With the backend running and configured services available, run the isolated
+synthetic live document workflow:
+
+```powershell
+Set-Location .\HealthCareSystemBackEnd
+npm run cloudinary:live
+```

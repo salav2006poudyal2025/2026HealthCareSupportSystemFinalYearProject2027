@@ -218,7 +218,13 @@ export default function AdminPortal() {
                 {patients.map((patient) => (
                   <article className="portal-card portal-list-row" key={patient.id}>
                     <strong>{patient.name}</strong><span>{patient.email}</span><span>{patient.active ? 'Active' : 'Inactive'}</span>
-                      <button className="button button-outline" disabled={busy} type="button" onClick={() => setActive(`/admin/patients/${patient.id}`, !patient.active)}>{patient.active ? 'Deactivate' : 'Reactivate'}</button>
+                      {patient.active
+                        ? <button className="button button-outline" disabled={busy} type="button" onClick={() => {
+                            if (window.confirm(`Remove ${patient.name}'s account? The account will be deactivated and active record shares revoked.`)) {
+                              deactivate(`/admin/patients/${patient.id}`)
+                            }
+                          }}>Remove account</button>
+                        : <button className="button button-outline" disabled={busy} type="button" onClick={() => setActive(`/admin/patients/${patient.id}`, true)}>Reactivate</button>}
                   </article>
                 ))}
                 {!patients.length && <p className="portal-empty">No patients in this hospital yet.</p>}

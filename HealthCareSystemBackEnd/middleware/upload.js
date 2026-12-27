@@ -1,6 +1,8 @@
 const multer = require("multer");
+const path = require("path");
 
 const acceptedTypes = new Set(["application/pdf", "image/jpeg", "image/png", "image/webp"]);
+const acceptedExtensions = new Set([".pdf", ".jpg", ".jpeg", ".png", ".webp"]);
 
 const upload = multer({
   storage: multer.memoryStorage(),
@@ -8,6 +10,10 @@ const upload = multer({
   fileFilter(req, file, callback) {
     if (!acceptedTypes.has(file.mimetype)) {
       callback(new Error("Only PDF, JPEG, PNG, and WebP files are supported"));
+      return;
+    }
+    if (!acceptedExtensions.has(path.extname(file.originalname).toLowerCase())) {
+      callback(new Error("File extension does not match a supported medical document"));
       return;
     }
     callback(null, true);

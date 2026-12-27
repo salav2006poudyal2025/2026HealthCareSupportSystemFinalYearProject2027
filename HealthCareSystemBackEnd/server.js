@@ -125,6 +125,10 @@ app.get("/", (req, res) => {
   res.json({ name: "Healthcare System API", status: "running" });
 });
 
+app.use((req, res) => {
+  res.status(404).json({ message: "API route not found" });
+});
+
 app.use((error, req, res, next) => {
   if (error.type === "entity.too.large") {
     return res.status(413).json({ message: "Request body exceeds the allowed size" });
@@ -132,7 +136,16 @@ app.use((error, req, res, next) => {
   if (error instanceof SyntaxError && Object.hasOwn(error, "body")) {
     return res.status(400).json({ message: "Invalid JSON request body" });
   }
-  console.error("Unhandled API error");
+  const safeMessage = typeof error?.message === "string"
+    ? error.message
+        .replace(/mongodb(?:\+srv):\/\/[^\s"'<>]+/gi, "[REDACTED_MONGODB_URI]")
+        .replace(/([?&](?:api_key|api_secret|password|token)=)[^&\s]+/gi, "$1[REDACTED]")
+    : "Unknown error";
+  console.error("Unhandled API error", {
+    name: error?.name || "UnknownError",
+    code: error?.code || error?.http_code || null,
+    message: safeMessage,
+  });
   res.status(500).json({ message: "An unexpected server error occurred" });
 });
 
@@ -231,7 +244,10 @@ async function shutdown(signal) {
   await mongoose.disconnect();
 }
 
-process.on("SIGINT", () => shutdown("SIGINT"));
-process.on("SIGTERM", () => shutdown("SIGTERM"));
+if (require.main === module) {
+  process.on("SIGINT", () => shutdown("SIGINT"));
+  process.on("SIGTERM", () => shutdown("SIGTERM"));
+  start();
+}
 
-start();
+module.exports = { app, httpServer, start, shutdown };

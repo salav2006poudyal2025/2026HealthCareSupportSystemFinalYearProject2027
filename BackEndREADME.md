@@ -324,8 +324,10 @@ delivery also requires Cloudinary.
   extraction.
 - `npm audit` and `npm audit --omit=dev` both report zero vulnerabilities for
   the current lockfile. Recheck after dependency changes and before deployment.
-- Cloudinary credentials are optional in configuration, but medical document
-  upload/download and external-link delivery cannot complete without them.
+- Cloudinary credentials are required for real medical document operations.
+  Authentication and synthetic private PDF/PNG upload/download, Doctor
+  sharing/revocation, external-link access/revocation, and archive behavior
+  have been verified with the live configured service.
 - Groq is optional. Review external transfer of symptoms/profile context and
   test provider errors and schema-invalid responses.
 - MongoDB transactions require a replica set; a plain standalone MongoDB
@@ -342,3 +344,26 @@ delivery also requires Cloudinary.
 
 For local setup, recovery safeguards, and root-level validation commands, see
 [README.md](./README.md).
+
+## Added verification infrastructure
+
+The backend now provides `npm test` using the Node.js built-in test runner and
+Supertest. Current tests verify API root/404 responses and PDF/JPEG/PNG file
+signature checks. These tests are synthetic and do not replace authorization,
+MongoDB, Groq, Cloudinary, or browser integration testing.
+
+Additional implementation changes include:
+
+- Triage rate limiting and a 15-second provider request timeout.
+- Emergency warning-sign escalation before provider configuration is checked.
+- Patient appointment notes are required and validated.
+- Declined appointments require a reason/guidance and next-request date.
+- Clinical updates store the day of creation.
+- Document archive attempts to remove the private Cloudinary asset as cleanup.
+- The server exports the Express app for tests and only starts a listener when
+  executed directly.
+- Unknown API routes return a JSON 404 response.
+
+Verified live blockers completed: Cloudinary authentication and synthetic
+MongoDB document workflows now execute successfully. Remaining external
+verification: Groq operational tests and clinician-reviewed triage evaluation.

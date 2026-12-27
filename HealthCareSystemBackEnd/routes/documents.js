@@ -76,6 +76,10 @@ router.post("/", (req, res, next) => {
     }
     try {
       if (!req.file) return res.status(400).json({ message: "Select a PDF or image to upload" });
+      if (!req.file.buffer.length) return res.status(400).json({ message: "The selected file is empty" });
+      if (!req.file.originalname || req.file.originalname.length > 255) {
+        return res.status(400).json({ message: "The file name is invalid or too long" });
+      }
       if (!verifyFileSignature(req.file)) return res.status(400).json({ message: "File contents do not match the selected file type" });
       if (!req.user.hospitalId) return res.status(409).json({ message: "Your account is not assigned to a hospital" });
       if (!configureCloudinary()) return cloudinaryUnavailable(res);
@@ -89,7 +93,7 @@ router.post("/", (req, res, next) => {
           originalName: req.file.originalname,
           cloudinaryPublicId: uploaded.public_id,
           resourceType: uploaded.resource_type,
-          format: uploaded.format,
+          format: uploaded.format || (req.file.mimetype === "application/pdf" ? "pdf" : req.file.mimetype.split("/")[1]),
           bytes: uploaded.bytes,
           contentType: req.file.mimetype,
         });
@@ -149,7 +153,7 @@ router.delete("/:id", async (req, res, next) => {
       { _id: req.params.id, patientId: req.user.id, archivedAt: null },
       { $set: { archivedAt: new Date() } },
       { new: true }
-    );
+    ).select("+cloudinaryPublicId");
     if (!document) return res.status(404).json({ message: "Document not found" });
 
     const revokedAt = new Date();
@@ -163,6 +167,11 @@ router.delete("/:id", async (req, res, next) => {
         { $set: { revokedAt } }
       ),
     ]);
+    if (configureCloudinary()) {
+      await deletePrivateDocument(document.cloudinaryPublicId, document.resourceType).catch((error) => {
+        console.error("Private document cleanup failed", error?.name || "UnknownCloudinaryError");
+      });
+    }
     await auditAction({
       actorId: req.user.id,
       hospitalId: document.hospitalId,

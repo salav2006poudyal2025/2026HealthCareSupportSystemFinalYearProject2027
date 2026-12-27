@@ -33,6 +33,7 @@ export default function PatientPortal() {
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
   const [busy, setBusy] = useState(false)
+  const [manualLocation, setManualLocation] = useState({ latitude: '', longitude: '' })
 
   const load = useCallback(async () => {
     setError('')
@@ -138,9 +139,27 @@ export default function PatientPortal() {
   async function uploadDocument(event) {
     event.preventDefault()
     const form = event.currentTarget
+    const file = form.elements.file.files[0]
+    if (!file) {
+      setError('Select a PDF or image to upload.')
+      return
+    }
+    if (file.size === 0) {
+      setError('The selected file is empty.')
+      return
+    }
+    if (file.size > 15 * 1024 * 1024) {
+      setError('File exceeds the 15 MB upload limit.')
+      return
+    }
+    if (!['application/pdf', 'image/jpeg', 'image/png', 'image/webp'].includes(file.type)) {
+      setError('Only PDF, JPEG, PNG, and WebP files are supported.')
+      return
+    }
     const formData = new FormData(form)
     setError('')
     setNotice('')
+    setBusy(true)
     try {
       await api.post('/documents', formData, { headers: { 'Content-Type': 'multipart/form-data' } })
       setNotice('Document uploaded securely.')
@@ -148,6 +167,8 @@ export default function PatientPortal() {
       await load()
     } catch (requestError) {
       setError(messageFrom(requestError, 'Document upload failed.'))
+    } finally {
+      setBusy(false)
     }
   }
 
@@ -197,12 +218,17 @@ export default function PatientPortal() {
   }
 
   async function archiveDocument(documentId) {
+    if (!window.confirm('Archive this document? Active sharing permissions will be revoked.')) return
+    if (busy) return
+    setBusy(true)
     try {
       await api.delete(`/documents/${documentId}`)
       setNotice('Document archived and active shares revoked.')
       await load()
     } catch (requestError) {
       setError(messageFrom(requestError, 'Document could not be archived.'))
+    } finally {
+      setBusy(false)
     }
   }
 
@@ -268,16 +294,41 @@ export default function PatientPortal() {
     }
   }
 
-  async function findNearby() {
+  async function findNearby(overrides = null) {
     setError('')
     setNotice('')
     setLocationName('')
     setPlaces([])
-    if (!navigator.geolocation) {
+    if (!navigator.geolocation && !overrides) {
       setError('Location is not available in this browser.')
       return
     }
     setBusy(true)
+    if (overrides) {
+      const nextLocation = {
+        latitude: Number(overrides.latitude),
+        longitude: Number(overrides.longitude),
+      }
+      if (!Number.isFinite(nextLocation.latitude) || !Number.isFinite(nextLocation.longitude)) {
+        setBusy(false)
+        setError('Enter valid latitude and longitude values.')
+        return
+      }
+      setLocation(nextLocation)
+      try {
+        const [placesResult, addressResult] = await Promise.allSettled([
+          api.get('/patient/places', { params: { ...nextLocation, kind: 'all', radius: 5000 } }),
+          api.get('/patient/reverse-geocode', { params: nextLocation }),
+        ])
+        if (placesResult.status === 'fulfilled') setPlaces(placesResult.value.data)
+        else setError(messageFrom(placesResult.reason, 'Nearby facilities could not be loaded.'))
+        if (addressResult.status === 'fulfilled') setLocationName(addressResult.value.data.displayName || '')
+        else setError(messageFrom(addressResult.reason, 'Your location name could not be loaded.'))
+      } finally {
+        setBusy(false)
+      }
+      return
+    }
     navigator.geolocation.getCurrentPosition(async ({ coords }) => {
       const nextLocation = { latitude: coords.latitude, longitude: coords.longitude }
       setLocation(nextLocation)
@@ -379,7 +430,7 @@ export default function PatientPortal() {
                 <h2>Upload a private record</h2>
                 <label>PDF or image<input name="file" type="file" accept="application/pdf,image/jpeg,image/png,image/webp" required /></label>
                 <small>Maximum 15 MB. Documents are stored privately and are not analyzed by AI.</small>
-                <button className="button button-primary" type="submit">Upload document</button>
+                <button className="button button-primary" type="submit" disabled={busy}>{busy ? 'Uploading…' : 'Upload document'}</button>
               </form>
               {documents.map((document) => (
                 <article className="portal-card portal-list-row" key={document.id}>
@@ -428,7 +479,7 @@ export default function PatientPortal() {
                 <label>Doctor<select name="doctorId" value={appointmentDoctorId} onChange={(event) => setAppointmentDoctorId(event.target.value)} required><option value="">Choose Doctor</option>{doctors.map((doctor) => <option key={doctor.id} value={doctor.id}>{doctor.name} — {doctor.department}</option>)}</select></label>
                 <label>Preferred date<input name="preferredDate" type="date" min={new Date().toISOString().slice(0, 10)} required /></label>
                 <label>Preferred time<input name="preferredTime" type="time" required /></label>
-                <label>Notes<textarea name="patientNotes" maxLength="1500" /></label>
+                <label>Notes<textarea name="patientNotes" minLength="3" maxLength="1500" required /></label>
                 <button className="button button-primary" type="submit">Send request</button>
               </form>
               {appointments.map((appointment) => (
@@ -470,6 +521,15 @@ export default function PatientPortal() {
                   ? <a className="button button-primary" href={`tel:${encodeURIComponent(emergency.emergencyNumber)}`}>Call {emergency.emergencyLabel || 'hospital emergency'}: {emergency.emergencyNumber}</a>
                   : <p>No hospital emergency number has been configured. Contact your local emergency service directly.</p>}
                 <button className="button button-outline" onClick={findNearby} type="button" disabled={busy}>{busy ? 'Finding…' : 'Find nearby hospitals and pharmacies'}</button>
+                <form className="portal-form" onSubmit={(event) => {
+                  event.preventDefault()
+                  findNearby(manualLocation)
+                }}>
+                  <h3>Enter a location manually</h3>
+                  <label>Latitude<input type="number" min="-90" max="90" step="0.000001" value={manualLocation.latitude} onChange={(event) => setManualLocation((current) => ({ ...current, latitude: event.target.value }))} required /></label>
+                  <label>Longitude<input type="number" min="-180" max="180" step="0.000001" value={manualLocation.longitude} onChange={(event) => setManualLocation((current) => ({ ...current, longitude: event.target.value }))} required /></label>
+                  <button className="button button-soft" type="submit" disabled={busy}>Search this location</button>
+                </form>
                 {locationName && <p>{locationName}</p>}
               </article>
               {location && (

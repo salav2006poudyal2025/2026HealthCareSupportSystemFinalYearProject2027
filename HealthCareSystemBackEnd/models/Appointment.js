@@ -12,7 +12,7 @@ const appointmentSchema = new mongoose.Schema(
       required: true,
     },
     preferredTime: { type: String, required: true, trim: true },
-    patientNotes: { type: String, trim: true, maxlength: 1500, default: "" },
+    patientNotes: { type: String, trim: true, minlength: 3, maxlength: 1500, required: true },
     status: { type: String, enum: ["PENDING", "ACCEPTED", "DECLINED"], default: "PENDING", index: true },
     responseNote: { type: String, trim: true, maxlength: 1500, default: "" },
     requestAgainAfter: { type: Date, default: null },

@@ -7,6 +7,8 @@ const PatientProfile = require("../models/PatientProfile");
 const Hospital = require("../models/Hospital");
 const Department = require("../models/Department");
 const EmergencyContact = require("../models/EmergencyContact");
+const PatientAccessPermission = require("../models/PatientAccessPermission");
+const SecureShareLink = require("../models/SecureShareLink");
 const { authenticate, authorize } = require("../middleware/auth");
 
 const router = express.Router();
@@ -305,6 +307,35 @@ router.patch("/patients/:id", async (req, res, next) => {
     return res.json(patient);
   } catch (error) {
     if (error instanceof z.ZodError) return res.status(400).json({ message: "Invalid patient details" });
+    return next(error);
+  }
+});
+
+router.delete("/patients/:id", async (req, res, next) => {
+  try {
+    if (!mongoose.Types.ObjectId.isValid(req.params.id)) {
+      return res.status(400).json({ message: "Invalid Patient ID" });
+    }
+    const patient = await User.findOneAndUpdate(
+      { _id: req.params.id, role: "PATIENT", hospitalId: req.user.hospitalId },
+      { $set: { active: false } },
+      { returnDocument: "after" }
+    ).select("-passwordHash");
+    if (!patient) return res.status(404).json({ message: "Patient not found" });
+
+    const revokedAt = new Date();
+    await Promise.all([
+      PatientAccessPermission.updateMany(
+        { patientId: patient.id, revokedAt: null },
+        { $set: { revokedAt } }
+      ),
+      SecureShareLink.updateMany(
+        { patientId: patient.id, revokedAt: null },
+        { $set: { revokedAt } }
+      ),
+    ]);
+    return res.status(204).send();
+  } catch (error) {
     return next(error);
   }
 });

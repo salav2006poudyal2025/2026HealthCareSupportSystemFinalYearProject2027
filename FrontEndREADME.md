@@ -187,11 +187,29 @@ There is no separate global state library.
 - No frontend test script or checked-in component/browser test suite is
   declared. Add targeted tests for auth redirects, permissions and record
   flows.
-- Medical document controls can be rendered, but successful upload/download
-  requires Cloudinary to be configured on the backend.
+- Medical document controls are integrated with the verified live backend
+  document workflow. Real browser acceptance remains to be performed.
 - AI symptom requests include symptoms and selected profile context when
   Groq is configured. Obtain appropriate privacy review/consent for external
   processing; uploaded medical documents are not sent for triage.
 
 Run `npm run lint` and `npm run build` from this directory to validate the
 frontend.
+
+## Testing and new verification
+
+`npm test` now runs Vitest and React Testing Library. The initial authentication
+tests cover required sign-in fields and mismatched password-change confirmation.
+
+Additional commands:
+
+```powershell
+npm test
+npm run lint
+npm run build
+```
+
+The Emergency section now includes manual latitude/longitude fallback when
+browser geolocation or permission is unavailable. React Router DOM and React
+Hook Form remain declared dependencies but are not the active routing/form
+implementation; do not describe them as implemented features.

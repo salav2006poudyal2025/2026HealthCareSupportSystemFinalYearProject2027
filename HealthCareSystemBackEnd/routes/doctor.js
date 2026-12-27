@@ -103,6 +103,9 @@ router.patch("/appointments/:id/respond", async (req, res, next) => {
         responseNote: z.string().trim().max(1500).optional().default(""),
         requestAgainAfter: z.string().date().optional(),
       })
+      .refine((data) => data.status !== "DECLINED" || data.responseNote.length >= 3, {
+        message: "A decline reason and helpful guidance are required",
+      })
       .parse(req.body);
     if (input.status === "DECLINED" && (!input.responseNote || !input.requestAgainAfter)) {
       return res.status(400).json({ message: "A decline reason and next-request date are required" });
@@ -163,6 +166,7 @@ router.post("/patients/:patientId/clinical-updates", async (req, res, next) => {
       patientId: req.params.patientId,
       hospitalId: req.user.hospitalId,
       content: input.content,
+      day: ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"][new Date().getDay()],
     });
     await notifyUser(
       req.app.get("io"),
