@@ -1,0 +1,499 @@
+import { useCallback, useEffect, useState } from 'react'
+import { CircleMarker, MapContainer, Popup, TileLayer } from 'react-leaflet'
+import 'leaflet/dist/leaflet.css'
+import api from '../api'
+import NotificationCenter from './NotificationCenter'
+import { openPrivateDocument, signOut, usePortalGuard } from './portalUtils'
+
+const sections = ['Dashboard', 'My Profile', 'AI Health Assistant', 'Medical Records', 'Find Doctors', 'My Appointments', 'Clinical Updates', 'Emergency']
+const weekdays = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday']
+
+function messageFrom(error, fallback) {
+  return error.response?.data?.message || fallback
+}
+
+export default function PatientPortal() {
+  const authorized = usePortalGuard('/patient/profile', '/patient/sign-in')
+  const [section, setSection] = useState('Dashboard')
+  const [appointmentDoctorId, setAppointmentDoctorId] = useState('')
+  const [profile, setProfile] = useState(null)
+  const [doctors, setDoctors] = useState([])
+  const [appointments, setAppointments] = useState([])
+  const [documents, setDocuments] = useState([])
+  const [updates, setUpdates] = useState([])
+  const [permissions, setPermissions] = useState([])
+  const [documentShares, setDocumentShares] = useState({})
+  const [shareLinks, setShareLinks] = useState([])
+  const [createdShareUrl, setCreatedShareUrl] = useState('')
+  const [emergency, setEmergency] = useState(null)
+  const [triage, setTriage] = useState(null)
+  const [places, setPlaces] = useState([])
+  const [location, setLocation] = useState(null)
+  const [locationName, setLocationName] = useState('')
+  const [error, setError] = useState('')
+  const [notice, setNotice] = useState('')
+  const [busy, setBusy] = useState(false)
+
+  const load = useCallback(async () => {
+    setError('')
+    const results = await Promise.allSettled([
+      api.get('/patient/profile'),
+      api.get('/patient/doctors'),
+      api.get('/patient/appointments'),
+      api.get('/documents'),
+      api.get('/patient/clinical-updates'),
+      api.get('/patient/access'),
+      api.get('/patient/share-links'),
+      api.get('/patient/emergency'),
+    ])
+    const setters = [
+      setProfile,
+      (value) => setDoctors(Array.isArray(value) ? value : []),
+      setAppointments,
+      setDocuments,
+      setUpdates,
+      setPermissions,
+      setShareLinks,
+      setEmergency,
+    ]
+    let firstError
+    let unauthorized = false
+    results.forEach((result, index) => {
+      if (result.status === 'fulfilled') setters[index](result.value.data)
+      else if ([401, 403].includes(result.reason.response?.status)) unauthorized = true
+      else firstError ||= messageFrom(result.reason, 'Some portal data could not be loaded.')
+    })
+    if (unauthorized) return signOut('/patient/sign-in')
+    if (firstError) setError(firstError)
+  }, [])
+
+  useEffect(() => {
+    if (authorized === 'authorized') void Promise.resolve().then(load)
+  }, [authorized, load])
+
+  const handleNotification = useCallback((notification) => {
+    setNotice(notification.message)
+    if (notification.type === 'APPOINTMENT_RESPONSE' || notification.type === 'CLINICAL_UPDATE') void load()
+  }, [load])
+
+  async function submitProfile(event) {
+    event.preventDefault()
+    setBusy(true)
+    setError('')
+    const values = Object.fromEntries(new FormData(event.currentTarget))
+    const list = (value) => value.split(',').map((item) => item.trim()).filter(Boolean)
+    const date = values.dateOfBirth ? new Date(`${values.dateOfBirth}T12:00:00.000Z`).toISOString() : null
+    try {
+      const { data } = await api.put('/patient/profile', {
+        ...values,
+        dateOfBirth: date,
+        allergies: list(values.allergies || ''),
+        medications: list(values.medications || ''),
+        chronicConditions: list(values.chronicConditions || ''),
+      })
+      setProfile(data)
+      setNotice('Your profile was saved.')
+    } catch (requestError) {
+      setError(messageFrom(requestError, 'The profile could not be saved.'))
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  async function submitTriage(event) {
+    event.preventDefault()
+    setBusy(true)
+    setError('')
+    setTriage(null)
+    const values = Object.fromEntries(new FormData(event.currentTarget))
+    try {
+      const { data } = await api.post('/patient/triage', values)
+      setTriage(data)
+    } catch (requestError) {
+      setError(messageFrom(requestError, 'AI triage is unavailable. If symptoms are urgent, contact emergency services.'))
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  async function submitAppointment(event) {
+    event.preventDefault()
+    const form = event.currentTarget
+    setError('')
+    setNotice('')
+    const values = Object.fromEntries(new FormData(form))
+    const selectedDate = new Date(`${values.preferredDate}T12:00:00.000Z`)
+    values.preferredDay = weekdays[selectedDate.getUTCDay()]
+    try {
+      await api.post('/patient/appointments', values)
+      setNotice('Appointment request submitted.')
+      setAppointmentDoctorId('')
+      form.reset()
+      await load()
+    } catch (requestError) {
+      setError(messageFrom(requestError, 'Appointment request could not be submitted.'))
+    }
+  }
+
+  async function uploadDocument(event) {
+    event.preventDefault()
+    const form = event.currentTarget
+    const formData = new FormData(form)
+    setError('')
+    setNotice('')
+    try {
+      await api.post('/documents', formData, { headers: { 'Content-Type': 'multipart/form-data' } })
+      setNotice('Document uploaded securely.')
+      form.reset()
+      await load()
+    } catch (requestError) {
+      setError(messageFrom(requestError, 'Document upload failed.'))
+    }
+  }
+
+  async function shareDocument(documentId, event) {
+    const doctorId = event.currentTarget.form.elements.doctorId.value
+    if (!doctorId) {
+      setError('Select a Doctor before sharing.')
+      return
+    }
+    try {
+      await api.post(`/documents/${documentId}/shares`, { doctorId })
+      setNotice('Document shared with the selected Doctor.')
+      setError('')
+    } catch (requestError) {
+      setError(messageFrom(requestError, 'Document access could not be granted.'))
+    }
+  }
+
+  async function showDocumentShares(documentId) {
+    try {
+      const { data } = await api.get(`/documents/${documentId}/shares`)
+      setDocumentShares((current) => ({ ...current, [documentId]: data }))
+      setNotice(data.length ? `Shared with: ${data.map((item) => item.doctorId?.name || 'Doctor').join(', ')}` : 'This document is not shared.')
+      setError('')
+    } catch (requestError) {
+      setError(messageFrom(requestError, 'Share permissions could not be loaded.'))
+    }
+  }
+
+  async function revokeDocumentShare(documentId, doctorId) {
+    try {
+      await api.delete(`/documents/${documentId}/shares/${doctorId}`)
+      setNotice('Document access revoked.')
+      setError('')
+      await showDocumentShares(documentId)
+    } catch (requestError) {
+      setError(messageFrom(requestError, 'Access could not be revoked.'))
+    }
+  }
+
+  async function downloadDocument(documentId) {
+    try {
+      await openPrivateDocument(`/documents/${documentId}/download`)
+    } catch (requestError) {
+      setError(messageFrom(requestError, 'Document preview is unavailable.'))
+    }
+  }
+
+  async function archiveDocument(documentId) {
+    try {
+      await api.delete(`/documents/${documentId}`)
+      setNotice('Document archived and active shares revoked.')
+      await load()
+    } catch (requestError) {
+      setError(messageFrom(requestError, 'Document could not be archived.'))
+    }
+  }
+
+  async function submitShareLink(event) {
+    event.preventDefault()
+    const form = event.currentTarget
+    const values = Object.fromEntries(new FormData(form))
+    values.documentIds = Array.from(form.querySelectorAll('input[name="documentIds"]:checked')).map((input) => input.value)
+    values.expiresInHours = Number(values.expiresInHours)
+    try {
+      const { data } = await api.post('/patient/share-links', values)
+      setCreatedShareUrl(data.url)
+      setNotice('Private link created. Share the link and access code separately.')
+      setError('')
+      form.reset()
+      await load()
+    } catch (requestError) {
+      setError(messageFrom(requestError, 'Secure link could not be created.'))
+    }
+  }
+
+  async function revokeShareLink(id) {
+    try {
+      await api.delete(`/patient/share-links/${id}`)
+      setNotice('Share link revoked.')
+      await load()
+    } catch (requestError) {
+      setError(messageFrom(requestError, 'Share link could not be revoked.'))
+    }
+  }
+
+  async function revokeProfileAccess(doctorId) {
+    try {
+      await api.delete(`/patient/access/${doctorId}/profile`)
+      setNotice('Profile access revoked.')
+      await load()
+    } catch (requestError) {
+      setError(messageFrom(requestError, 'Profile access could not be revoked.'))
+    }
+  }
+
+  async function grantProfileAccess(doctorId) {
+    if (!doctorId) {
+      setError('Choose a Doctor first.')
+      return
+    }
+    try {
+      await api.post(`/patient/access/${doctorId}/profile`)
+      setNotice('Profile access granted.')
+      setError('')
+      await load()
+    } catch (requestError) {
+      setError(messageFrom(requestError, 'Access could not be granted.'))
+    }
+  }
+
+  async function setUpdateState(id, patch) {
+    try {
+      await api.patch(`/patient/clinical-updates/${id}/state`, patch)
+      await load()
+    } catch (requestError) {
+      setError(messageFrom(requestError, 'Clinical update could not be changed.'))
+    }
+  }
+
+  async function findNearby() {
+    setError('')
+    setNotice('')
+    setLocationName('')
+    setPlaces([])
+    if (!navigator.geolocation) {
+      setError('Location is not available in this browser.')
+      return
+    }
+    setBusy(true)
+    navigator.geolocation.getCurrentPosition(async ({ coords }) => {
+      const nextLocation = { latitude: coords.latitude, longitude: coords.longitude }
+      setLocation(nextLocation)
+      try {
+        const [placesResult, addressResult] = await Promise.allSettled([
+          api.get('/patient/places', { params: { ...nextLocation, kind: 'all', radius: 5000 } }),
+          api.get('/patient/reverse-geocode', { params: nextLocation }),
+        ])
+        const errors = []
+        if (placesResult.status === 'fulfilled') setPlaces(placesResult.value.data)
+        else errors.push(messageFrom(placesResult.reason, 'Nearby facilities could not be loaded.'))
+        if (addressResult.status === 'fulfilled') setLocationName(addressResult.value.data.displayName || '')
+        else errors.push(messageFrom(addressResult.reason, 'Your location name could not be loaded.'))
+        if (errors.length) setError(errors.join(' '))
+      } finally {
+        setBusy(false)
+      }
+    }, (geoError) => {
+      setBusy(false)
+      setError(geoError.code === 1 ? 'Location permission was denied. Enable it to search nearby facilities.' : 'Your current location could not be determined.')
+    }, { enableHighAccuracy: false, timeout: 10000, maximumAge: 60000 })
+  }
+
+  if (authorized === 'loading') return <p className="portal-loading">Verifying Patient session…</p>
+  if (authorized === 'unavailable') return <p className="portal-loading" role="alert">The Patient portal could not connect to the backend.</p>
+
+  return (
+    <main className="portal-page">
+      <header className="portal-header">
+        <a className="brand" href="/">health<span className="brand-accent">care</span><small className="brand-system">system</small></a>
+        <span className="portal-role">Patient portal</span>
+        <button className="button button-outline" onClick={() => signOut('/patient/sign-in')} type="button">Sign out</button>
+      </header>
+      <div className="portal-layout">
+        <nav className="portal-nav" aria-label="Patient sections">
+          {sections.map((item) => <button className={section === item ? 'active' : ''} key={item} onClick={() => setSection(item)} type="button">{item}</button>)}
+        </nav>
+        <section className="portal-content">
+          <span className="section-kicker">PATIENT PORTAL</span>
+          <h1>{section}</h1>
+          {error && <p className="portal-error" role="alert">{error}</p>}
+          {notice && <p className="portal-notice" role="status">{notice}</p>}
+          <NotificationCenter onNotification={handleNotification} signInPath="/patient/sign-in" />
+
+          {section === 'Dashboard' && (
+            <div className="portal-grid">
+              <article className="portal-card"><h2>Appointments</h2><strong>{appointments.length}</strong><p>Requests and responses</p></article>
+              <article className="portal-card"><h2>Medical records</h2><strong>{documents.length}</strong><p>Your uploaded documents</p></article>
+              <article className="portal-card"><h2>Clinical updates</h2><strong>{updates.length}</strong><p>Notes shared by your care team</p></article>
+              <article className="portal-card"><h2>Emergency contact</h2><p>{emergency?.emergencyNumber || 'No hospital emergency number configured'}</p></article>
+            </div>
+          )}
+
+          {section === 'My Profile' && profile && (
+            <form className="portal-form portal-card" onSubmit={submitProfile}>
+              <label>Date of birth<input name="dateOfBirth" type="date" defaultValue={profile.dateOfBirth ? new Date(profile.dateOfBirth).toISOString().slice(0, 10) : ''} /></label>
+              <label>Phone<input name="phone" defaultValue={profile.phone || ''} /></label>
+              <label>Address<input name="address" defaultValue={profile.address || ''} /></label>
+              <label>Emergency contact<input name="emergencyContact" defaultValue={profile.emergencyContact || ''} /></label>
+              <label>Blood group<input name="bloodGroup" defaultValue={profile.bloodGroup || ''} /></label>
+              <label>Allergies (comma separated)<textarea name="allergies" defaultValue={(profile.allergies || []).join(', ')} /></label>
+              <label>Current medications (comma separated)<textarea name="medications" defaultValue={(profile.medications || []).join(', ')} /></label>
+              <label>Chronic conditions (comma separated)<textarea name="chronicConditions" defaultValue={(profile.chronicConditions || []).join(', ')} /></label>
+              <button className="button button-primary" disabled={busy} type="submit">{busy ? 'Saving…' : 'Save profile'}</button>
+              <h2>Doctors with profile access</h2>
+              {permissions.map((permission) => <div className="portal-list-row" key={permission.id}><span>{permission.doctorId?.name || 'Doctor'}</span><button className="button button-outline" disabled={!permission.doctorId?.id} onClick={() => revokeProfileAccess(permission.doctorId.id)} type="button">Revoke</button></div>)}
+              <label>Grant profile access to a hospital Doctor<select name="doctorId" defaultValue=""><option value="">Choose Doctor</option>{doctors.map((doctor) => <option key={doctor.id} value={doctor.id}>{doctor.name} — {doctor.department}</option>)}</select></label>
+              <button className="button button-soft" onClick={(event) => grantProfileAccess(event.currentTarget.form.elements.doctorId.value)} type="button">Grant profile access</button>
+            </form>
+          )}
+
+          {section === 'AI Health Assistant' && (
+            <div className="portal-stack">
+              <form className="portal-form portal-card" onSubmit={submitTriage}>
+                <label>Symptoms<textarea name="symptoms" minLength="3" maxLength="1500" required /></label>
+                <label>How long have you had them?<input name="duration" maxLength="100" /></label>
+                <label>Severity<select name="severity" defaultValue="moderate"><option value="mild">Mild</option><option value="moderate">Moderate</option><option value="severe">Severe</option></select></label>
+                <label>Other health concerns<textarea name="healthConcerns" maxLength="1000" /></label>
+                <p>Guidance is informational, not a diagnosis or prescription. Documents are never sent for AI analysis.</p>
+                <button className="button button-primary" disabled={busy} type="submit">{busy ? 'Reviewing…' : 'Get guidance'}</button>
+              </form>
+              {triage && (
+                <article className="portal-card">
+                  <h2>{triage.recommendation.replaceAll('_', ' ')}</h2>
+                  <p>{triage.explanation}</p>
+                  <h3>Next steps</h3><ul>{triage.nextSteps.map((step) => <li key={step}>{step}</li>)}</ul>
+                  <h3>Warning signs</h3><ul>{triage.warningSigns.map((warning) => <li key={warning}>{warning}</li>)}</ul>
+                  {triage.followUpQuestions?.length > 0 && <><h3>Follow-up questions</h3><ul>{triage.followUpQuestions.map((question) => <li key={question}>{question}</li>)}</ul></>}
+                  {triage.recommendation === 'DOCTOR_CONSULTATION' && <p>{doctors.length ? 'See Find Doctors to request an appointment.' : 'Doctor Not Found'}</p>}
+                  {triage.recommendation === 'IMMEDIATE_HOSPITAL_CARE' && <button className="button button-primary" onClick={() => setSection('Emergency')} type="button">Open emergency actions</button>}
+                </article>
+              )}
+            </div>
+          )}
+
+          {section === 'Medical Records' && (
+            <div className="portal-stack">
+              <form className="portal-form portal-card" encType="multipart/form-data" onSubmit={uploadDocument}>
+                <h2>Upload a private record</h2>
+                <label>PDF or image<input name="file" type="file" accept="application/pdf,image/jpeg,image/png,image/webp" required /></label>
+                <small>Maximum 15 MB. Documents are stored privately and are not analyzed by AI.</small>
+                <button className="button button-primary" type="submit">Upload document</button>
+              </form>
+              {documents.map((document) => (
+                <article className="portal-card portal-list-row" key={document.id}>
+                  <div><strong>{document.originalName}</strong><small>{new Date(document.createdAt).toLocaleString()} · {Math.ceil(document.bytes / 1024)} KB</small></div>
+                  <button className="button button-soft" onClick={() => downloadDocument(document.id)} type="button">View / download</button>
+                  <form className="portal-inline" onSubmit={(event) => event.preventDefault()}>
+                    <select name="doctorId" defaultValue=""><option value="">Share with Doctor</option>{doctors.map((doctor) => <option key={doctor.id} value={doctor.id}>{doctor.name}</option>)}</select>
+                    <button className="button button-soft" onClick={(event) => shareDocument(document.id, event)} type="button">Share</button>
+                  </form>
+                  <button className="button button-outline" onClick={() => showDocumentShares(document.id)} type="button">Show shares</button>
+                  {(documentShares[document.id] || []).map((share) => <button className="text-button" key={share.id} onClick={() => revokeDocumentShare(document.id, share.doctorId?.id)} type="button">Revoke {share.doctorId?.name || 'Doctor'}</button>)}
+                  <button className="button button-outline" onClick={() => archiveDocument(document.id)} type="button">Archive</button>
+                </article>
+              ))}
+              {!documents.length && <p className="portal-empty">No records uploaded yet.</p>}
+              <form className="portal-form portal-card" onSubmit={submitShareLink}>
+                <h2>External secure link</h2>
+                <p>Share only selected files. Give the recipient the access code separately.</p>
+                {!documents.length && <p className="portal-muted">Upload a record before creating an external share link.</p>}
+                {documents.map((document) => <label className="portal-checkbox" key={document.id}><input name="documentIds" type="checkbox" value={document.id} />{document.originalName}</label>)}
+                <label>Recipient access code<input name="accessCode" type="password" minLength="8" required /></label>
+                <label>Expires in hours<input name="expiresInHours" type="number" min="1" max="168" defaultValue="24" required /></label>
+                <button className="button button-primary" disabled={!documents.length} type="submit">Create secure link</button>
+                {createdShareUrl && <p className="portal-share-url"><a href={createdShareUrl} rel="noreferrer" target="_blank">{createdShareUrl}</a></p>}
+                {shareLinks.map((link) => <div className="portal-list-row" key={link.id}><span>Expires {new Date(link.expiresAt).toLocaleString()}</span>{!link.revokedAt && <button className="button button-outline" onClick={() => revokeShareLink(link.id)} type="button">Revoke link</button>}</div>)}
+              </form>
+            </div>
+          )}
+
+          {section === 'Find Doctors' && (
+            <div className="portal-stack">
+              {!doctors.length && <p className="portal-empty">Doctor Not Found</p>}
+              {doctors.map((doctor) => (
+                <article className="portal-card portal-list-row" key={doctor.id}>
+                  <div><strong>{doctor.name}</strong><p>{doctor.department} · {doctor.specialty}</p></div>
+                  <button className="button button-primary" onClick={() => { setAppointmentDoctorId(doctor.id); setSection('My Appointments') }} type="button">Request appointment</button>
+                </article>
+              ))}
+            </div>
+          )}
+
+          {section === 'My Appointments' && (
+            <div className="portal-stack">
+              <form className="portal-form portal-card" onSubmit={submitAppointment}>
+                <h2>Request an appointment</h2>
+                <label>Doctor<select name="doctorId" value={appointmentDoctorId} onChange={(event) => setAppointmentDoctorId(event.target.value)} required><option value="">Choose Doctor</option>{doctors.map((doctor) => <option key={doctor.id} value={doctor.id}>{doctor.name} — {doctor.department}</option>)}</select></label>
+                <label>Preferred date<input name="preferredDate" type="date" min={new Date().toISOString().slice(0, 10)} required /></label>
+                <label>Preferred time<input name="preferredTime" type="time" required /></label>
+                <label>Notes<textarea name="patientNotes" maxLength="1500" /></label>
+                <button className="button button-primary" type="submit">Send request</button>
+              </form>
+              {appointments.map((appointment) => (
+                <article className="portal-card" key={appointment.id}>
+                  <h3>{appointment.doctorId?.name || 'Doctor'} · {appointment.status}</h3>
+                  <p>{appointment.preferredDay}, {new Date(appointment.preferredDate).toLocaleDateString()} at {appointment.preferredTime}</p>
+                  <p>Requested {new Date(appointment.submittedAt).toLocaleString()}</p>
+                  {appointment.responseNote && <p>{appointment.responseNote}</p>}
+                  {appointment.requestAgainAfter && <p>You may request again after {new Date(appointment.requestAgainAfter).toLocaleDateString()}.</p>}
+                </article>
+              ))}
+              {!appointments.length && <p className="portal-empty">No appointment requests yet.</p>}
+            </div>
+          )}
+
+          {section === 'Clinical Updates' && (
+            <div className="portal-stack">
+              {updates.map((update) => (
+                <article className="portal-card" key={update.id}>
+                  <h2>Update from {update.doctorId?.name || 'Doctor'}</h2>
+                  <p>{update.content}</p>
+                  <small>{new Date(update.createdAt).toLocaleString()}</small>
+                  <div className="portal-actions">
+                    <button className="button button-soft" onClick={() => setUpdateState(update.id, { bookmarked: !update.bookmarked })} type="button">{update.bookmarked ? 'Remove bookmark' : 'Bookmark'}</button>
+                    <button className="button button-outline" onClick={() => setUpdateState(update.id, { hidden: true })} type="button">Hide from my view</button>
+                  </div>
+                </article>
+              ))}
+              {!updates.length && <p className="portal-empty">No clinical updates have been shared with you.</p>}
+            </div>
+          )}
+
+          {section === 'Emergency' && (
+            <div className="portal-stack">
+              <article className="portal-card emergency-actions">
+                <h2>Emergency support</h2>
+                <p>If you may be experiencing a medical emergency, seek immediate professional help.</p>
+                {emergency?.emergencyNumber
+                  ? <a className="button button-primary" href={`tel:${encodeURIComponent(emergency.emergencyNumber)}`}>Call {emergency.emergencyLabel || 'hospital emergency'}: {emergency.emergencyNumber}</a>
+                  : <p>No hospital emergency number has been configured. Contact your local emergency service directly.</p>}
+                <button className="button button-outline" onClick={findNearby} type="button" disabled={busy}>{busy ? 'Finding…' : 'Find nearby hospitals and pharmacies'}</button>
+                {locationName && <p>{locationName}</p>}
+              </article>
+              {location && (
+                <MapContainer className="portal-map" center={[location.latitude, location.longitude]} key={`${location.latitude}:${location.longitude}`} zoom={13} scrollWheelZoom>
+                  <TileLayer attribution='&copy; OpenStreetMap contributors' url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png" />
+                  <CircleMarker center={[location.latitude, location.longitude]} radius={9}><Popup>Your location</Popup></CircleMarker>
+                  {places.map((place) => (
+                    <CircleMarker center={[place.latitude, place.longitude]} key={`${place.type}-${place.id}`} radius={7}>
+                      <Popup>{place.name} ({place.type})</Popup>
+                    </CircleMarker>
+                  ))}
+                </MapContainer>
+              )}
+              {location && !places.length && <p className="portal-empty">No nearby facilities were returned by OpenStreetMap.</p>}
+              {places.map((place) => (
+                <article className="portal-card portal-list-row" key={`${place.type}-${place.id}`}>
+                  <span>{place.name} · {place.type}</span>
+                  <a href={`https://www.openstreetmap.org/?mlat=${place.latitude}&mlon=${place.longitude}#map=17/${place.latitude}/${place.longitude}`} target="_blank" rel="noreferrer">Directions</a>
+                </article>
+              ))}
+            </div>
+          )}
+        </section>
+      </div>
+    </main>
+  )
+}

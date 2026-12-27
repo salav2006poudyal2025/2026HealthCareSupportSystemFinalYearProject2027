@@ -1,0 +1,494 @@
+const express = require("express");
+const Groq = require("groq-sdk");
+const mongoose = require("mongoose");
+const { z } = require("zod");
+const User = require("../models/User");
+const PatientProfile = require("../models/PatientProfile");
+const Hospital = require("../models/Hospital");
+const Appointment = require("../models/Appointment");
+const ClinicalUpdate = require("../models/ClinicalUpdate");
+const ClinicalUpdateState = require("../models/ClinicalUpdateState");
+const EmergencyContact = require("../models/EmergencyContact");
+const PatientAccessPermission = require("../models/PatientAccessPermission");
+const Department = require("../models/Department");
+const { rateLimit } = require("express-rate-limit");
+const { authenticate, authorize } = require("../middleware/auth");
+const { auditAction } = require("../services/audit");
+const { notifyUser } = require("../services/notifications");
+
+const router = express.Router();
+router.use(authenticate, authorize("PATIENT"));
+const placesLimiter = rateLimit({
+  windowMs: 60 * 1000,
+  limit: 5,
+  standardHeaders: "draft-8",
+  legacyHeaders: false,
+});
+
+const triageSchema = z.object({
+  recommendation: z.enum([
+    "HOME_SELF_CARE",
+    "NEARBY_PHARMACY_VISIT",
+    "DOCTOR_CONSULTATION",
+    "IMMEDIATE_HOSPITAL_CARE",
+  ]),
+  explanation: z.string().min(1).max(1000),
+  nextSteps: z.array(z.string()).max(10),
+  warningSigns: z.array(z.string()).max(10),
+  followUpQuestions: z.array(z.string()).max(5).default([]),
+  requiresUrgentCare: z.boolean(),
+});
+
+router.get("/profile", async (req, res, next) => {
+  try {
+    const profile = await PatientProfile.findOne({ patientId: req.user.id });
+    return res.json(profile || { patientId: req.user.id, allergies: [], medications: [], chronicConditions: [] });
+  } catch (error) {
+    return next(error);
+  }
+});
+
+router.put("/profile", async (req, res, next) => {
+  try {
+    const data = z
+      .object({
+        dateOfBirth: z.string().datetime().optional().nullable(),
+        phone: z.string().trim().max(30).optional(),
+        address: z.string().trim().max(300).optional(),
+        emergencyContact: z.string().trim().max(100).optional(),
+        bloodGroup: z.string().trim().max(10).optional(),
+        allergies: z.array(z.string().trim().max(100)).max(30).optional(),
+        medications: z.array(z.string().trim().max(100)).max(30).optional(),
+        chronicConditions: z.array(z.string().trim().max(100)).max(30).optional(),
+      })
+      .parse(req.body);
+    const profile = await PatientProfile.findOneAndUpdate(
+      { patientId: req.user.id },
+      { $set: data, $setOnInsert: { hospitalId: req.user.hospitalId } },
+      { new: true, upsert: true, runValidators: true }
+    );
+    return res.json(profile);
+  } catch (error) {
+    if (error instanceof z.ZodError) return res.status(400).json({ message: "Invalid profile details" });
+    return next(error);
+  }
+});
+
+router.post("/triage", async (req, res, next) => {
+  try {
+    const input = z
+      .object({
+        symptoms: z.string().trim().min(3).max(1500),
+        duration: z.string().trim().max(100).optional(),
+        severity: z.enum(["mild", "moderate", "severe"]).optional(),
+        healthConcerns: z.string().trim().max(1000).optional(),
+      })
+      .parse(req.body);
+    if (!process.env.GROQ_API_KEY) {
+      return res.status(503).json({ message: "AI triage is not configured; contact your care team for guidance." });
+    }
+
+    const profile = await PatientProfile.findOne({ patientId: req.user.id });
+    const emergencySigns = /(chest pain|trouble breathing|difficulty breathing|unconscious|severe bleeding|stroke|suicidal|can't breathe|seizure)/i;
+    if (emergencySigns.test(input.symptoms)) {
+      return res.json({
+        recommendation: "IMMEDIATE_HOSPITAL_CARE",
+        explanation: "The reported symptoms may require emergency assessment.",
+        nextSteps: ["Seek emergency care now", "Call your local emergency number"],
+        warningSigns: ["Breathing difficulty", "Severe pain", "Loss of consciousness"],
+        requiresUrgentCare: true,
+      });
+    }
+
+    const groq = new Groq({ apiKey: process.env.GROQ_API_KEY });
+    const completion = await groq.chat.completions.create({
+      model: "openai/gpt-oss-20b",
+      temperature: 0,
+      response_format: {
+        type: "json_schema",
+        json_schema: {
+          name: "health_triage",
+          strict: true,
+          schema: {
+            type: "object",
+            properties: {
+              recommendation: {
+                type: "string",
+                enum: [
+                  "HOME_SELF_CARE",
+                  "NEARBY_PHARMACY_VISIT",
+                  "DOCTOR_CONSULTATION",
+                  "IMMEDIATE_HOSPITAL_CARE",
+                ],
+              },
+              explanation: { type: "string" },
+              nextSteps: { type: "array", items: { type: "string" } },
+              warningSigns: { type: "array", items: { type: "string" } },
+              followUpQuestions: { type: "array", items: { type: "string" } },
+              requiresUrgentCare: { type: "boolean" },
+            },
+            required: [
+              "recommendation",
+              "explanation",
+              "nextSteps",
+              "warningSigns",
+              "followUpQuestions",
+              "requiresUrgentCare",
+            ],
+            additionalProperties: false,
+          },
+        },
+      },
+      messages: [
+        {
+          role: "system",
+          content:
+            "You provide general health triage information, never a diagnosis or prescription. Ask concise follow-up questions when important information is missing. Return only JSON with keys recommendation, explanation, nextSteps, warningSigns, followUpQuestions, requiresUrgentCare. recommendation must be exactly one of: HOME_SELF_CARE, NEARBY_PHARMACY_VISIT, DOCTOR_CONSULTATION, IMMEDIATE_HOSPITAL_CARE.",
+        },
+        {
+          role: "user",
+          content: JSON.stringify({
+            symptoms: input.symptoms,
+            duration: input.duration,
+            severity: input.severity,
+            healthConcerns: input.healthConcerns,
+            allergies: profile?.allergies || [],
+            medications: profile?.medications || [],
+            chronicConditions: profile?.chronicConditions || [],
+          }),
+        },
+      ],
+    });
+
+    let parsed;
+    try {
+      parsed = triageSchema.parse(JSON.parse(completion.choices[0]?.message?.content || "{}"));
+    } catch {
+      return res.status(502).json({
+        message: "AI triage is temporarily unavailable. Use appropriate emergency services if symptoms are severe.",
+        fallback: true,
+      });
+    }
+    return res.json(parsed);
+  } catch (error) {
+    if (error instanceof z.ZodError) return res.status(400).json({ message: "Invalid triage details" });
+    if (error.status || error.statusCode) {
+      return res.status(502).json({
+        message: "AI triage is temporarily unavailable. Use appropriate emergency services if symptoms are severe.",
+        fallback: true,
+      });
+    }
+    return next(error);
+  }
+});
+
+router.get("/doctors", async (req, res, next) => {
+  try {
+    const activeDepartments = await Department.find({
+      hospitalId: req.user.hospitalId,
+      active: true,
+    }).distinct("name");
+    const doctors = await User.find({
+      role: "DOCTOR",
+      active: true,
+      hospitalId: req.user.hospitalId,
+      department: { $in: activeDepartments },
+    }).select("name department specialty");
+    if (!doctors.length) return res.json({ message: "Doctor Not Found" });
+    return res.json(doctors);
+  } catch (error) {
+    return next(error);
+  }
+});
+
+router.post("/access/:doctorId/profile", async (req, res, next) => {
+  try {
+    if (!mongoose.isValidObjectId(req.params.doctorId)) return res.status(400).json({ message: "Invalid doctor" });
+    const doctor = await User.findOne({
+      _id: req.params.doctorId,
+      role: "DOCTOR",
+      active: true,
+      hospitalId: req.user.hospitalId,
+    }).select("_id");
+    if (!doctor) return res.status(404).json({ message: "Doctor not found in your hospital" });
+    const permission = await PatientAccessPermission.findOneAndUpdate(
+      { patientId: req.user.id, doctorId: doctor.id, permissionType: "PROFILE", documentId: null },
+      { $set: { grantedAt: new Date(), revokedAt: null } },
+      { new: true, upsert: true, runValidators: true }
+    );
+    await auditAction({
+      actorId: req.user.id,
+      hospitalId: req.user.hospitalId,
+      action: "PATIENT_PROFILE_ACCESS_GRANTED",
+      resourceType: "PatientAccessPermission",
+      resourceId: permission._id,
+    });
+    return res.status(201).json({ id: permission.id, doctorId: doctor.id, permissionType: permission.permissionType });
+  } catch (error) {
+    return next(error);
+  }
+});
+
+router.get("/access", async (req, res, next) => {
+  try {
+    const permissions = await PatientAccessPermission.find({
+      patientId: req.user.id,
+      permissionType: "PROFILE",
+      documentId: null,
+      revokedAt: null,
+    }).populate("doctorId", "name department specialty");
+    return res.json(permissions);
+  } catch (error) {
+    return next(error);
+  }
+});
+
+router.delete("/access/:doctorId/profile", async (req, res, next) => {
+  try {
+    const permission = await PatientAccessPermission.findOneAndUpdate(
+      {
+        patientId: req.user.id,
+        doctorId: req.params.doctorId,
+        permissionType: "PROFILE",
+        documentId: null,
+        revokedAt: null,
+      },
+      { $set: { revokedAt: new Date() } },
+      { new: true }
+    );
+    if (!permission) return res.status(404).json({ message: "Active profile access was not found" });
+    await auditAction({
+      actorId: req.user.id,
+      hospitalId: req.user.hospitalId,
+      action: "PATIENT_PROFILE_ACCESS_REVOKED",
+      resourceType: "PatientAccessPermission",
+      resourceId: permission._id,
+    });
+    return res.status(204).send();
+  } catch (error) {
+    return next(error);
+  }
+});
+
+router.post("/appointments", async (req, res, next) => {
+  try {
+    const input = z
+      .object({
+        doctorId: z.string().min(1),
+        preferredDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+        preferredDay: z.enum(["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"]),
+        preferredTime: z.string().regex(/^(?:[01]\d|2[0-3]):[0-5]\d$/),
+        patientNotes: z.string().trim().max(1500).optional().default(""),
+      })
+      .parse(req.body);
+    if (!mongoose.isValidObjectId(input.doctorId)) return res.status(400).json({ message: "Invalid doctor" });
+    const preferredDate = new Date(`${input.preferredDate}T12:00:00.000Z`);
+    if (preferredDate.toISOString().slice(0, 10) !== input.preferredDate) {
+      return res.status(400).json({ message: "The preferred date is invalid" });
+    }
+    const weekday = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"][preferredDate.getUTCDay()];
+    if (weekday !== input.preferredDay) {
+      return res.status(400).json({ message: "The selected day does not match the preferred date" });
+    }
+    if (preferredDate < new Date(new Date().toISOString().slice(0, 10) + "T00:00:00.000Z")) {
+      return res.status(400).json({ message: "The preferred date cannot be in the past" });
+    }
+    const doctor = await User.findOne({
+      _id: input.doctorId,
+      role: "DOCTOR",
+      active: true,
+      hospitalId: req.user.hospitalId,
+    }).select("_id");
+    if (!doctor) return res.status(404).json({ message: "Doctor not found in your hospital" });
+    const appointment = await Appointment.create({
+      patientId: req.user.id,
+      doctorId: doctor.id,
+      hospitalId: req.user.hospitalId,
+      preferredDate,
+      preferredDay: input.preferredDay,
+      preferredTime: input.preferredTime,
+      patientNotes: input.patientNotes,
+    });
+    await notifyUser(
+      req.app.get("io"),
+      doctor.id,
+      "APPOINTMENT_REQUEST",
+      "A patient requested an appointment.",
+      appointment.id
+    );
+    await auditAction({
+      actorId: req.user.id,
+      hospitalId: req.user.hospitalId,
+      action: "APPOINTMENT_REQUESTED",
+      resourceType: "Appointment",
+      resourceId: appointment._id,
+    });
+    return res.status(201).json(appointment);
+  } catch (error) {
+    if (error instanceof z.ZodError) return res.status(400).json({ message: "Invalid appointment request" });
+    return next(error);
+  }
+});
+
+router.get("/appointments", async (req, res, next) => {
+  try {
+    const appointments = await Appointment.find({
+      patientId: req.user.id,
+      hospitalId: req.user.hospitalId,
+    })
+      .populate("doctorId", "name department specialty")
+      .sort({ submittedAt: -1 });
+    return res.json(appointments);
+  } catch (error) {
+    return next(error);
+  }
+});
+
+router.get("/clinical-updates", async (req, res, next) => {
+  try {
+    const updates = await ClinicalUpdate.find({
+      patientId: req.user.id,
+      hospitalId: req.user.hospitalId,
+    })
+      .populate("doctorId", "name")
+      .sort({ createdAt: -1 })
+      .lean();
+    const states = await ClinicalUpdateState.find({
+      patientId: req.user.id,
+      updateId: { $in: updates.map(({ _id }) => _id) },
+    }).lean();
+    const stateByUpdate = new Map(states.map((state) => [String(state.updateId), state]));
+    return res.json(
+      updates
+        .filter((update) => !stateByUpdate.get(String(update._id))?.hiddenAt)
+        .map((update) => ({
+          ...update,
+          bookmarked: Boolean(stateByUpdate.get(String(update._id))?.bookmarkedAt),
+        }))
+    );
+  } catch (error) {
+    return next(error);
+  }
+});
+
+router.patch("/clinical-updates/:id/state", async (req, res, next) => {
+  try {
+    const input = z.object({ bookmarked: z.boolean().optional(), hidden: z.boolean().optional() }).parse(req.body);
+    if (input.bookmarked === undefined && input.hidden === undefined) {
+      return res.status(400).json({ message: "Choose a bookmark or hide action" });
+    }
+    const update = await ClinicalUpdate.findOne({
+      _id: req.params.id,
+      patientId: req.user.id,
+      hospitalId: req.user.hospitalId,
+    }).select("_id");
+    if (!update) return res.status(404).json({ message: "Clinical update not found" });
+    const fields = {};
+    if (input.bookmarked !== undefined) fields.bookmarkedAt = input.bookmarked ? new Date() : null;
+    if (input.hidden !== undefined) fields.hiddenAt = input.hidden ? new Date() : null;
+    const state = await ClinicalUpdateState.findOneAndUpdate(
+      { updateId: update.id, patientId: req.user.id },
+      { $set: fields },
+      { new: true, upsert: true, runValidators: true }
+    );
+    return res.json({ bookmarked: Boolean(state.bookmarkedAt), hidden: Boolean(state.hiddenAt) });
+  } catch (error) {
+    if (error instanceof z.ZodError) return res.status(400).json({ message: "Invalid clinical update state" });
+    return next(error);
+  }
+});
+
+router.get("/emergency", async (req, res, next) => {
+  try {
+    const [hospital, primaryContact] = await Promise.all([
+      Hospital.findById(req.user.hospitalId).select("emergencyNumber"),
+      EmergencyContact.findOne({ hospitalId: req.user.hospitalId, active: true, primary: true }).select("number label"),
+    ]);
+    return res.json({
+      emergencyNumber: primaryContact?.number || hospital?.emergencyNumber || null,
+      emergencyLabel: primaryContact?.label || null,
+    });
+  } catch (error) {
+    return next(error);
+  }
+});
+
+router.get("/places", placesLimiter, async (req, res, next) => {
+  try {
+    const input = z
+      .object({
+        latitude: z.coerce.number().min(-90).max(90),
+        longitude: z.coerce.number().min(-180).max(180),
+        kind: z.enum(["pharmacy", "hospital", "all"]).default("all"),
+        radius: z.coerce.number().int().min(500).max(10000).default(5000),
+      })
+      .parse(req.query);
+    const types = input.kind === "all" ? ["pharmacy", "hospital"] : [input.kind];
+    const query = `[out:json][timeout:15];(${types
+      .map((type) =>
+        ["node", "way", "relation"]
+          .map((elementType) => `${elementType}["amenity"="${type}"](around:${input.radius},${input.latitude},${input.longitude});`)
+          .join("")
+      )
+      .join("")});out center tags 30;`;
+    const response = await fetch("https://overpass-api.de/api/interpreter", {
+      method: "POST",
+      headers: { "Content-Type": "application/x-www-form-urlencoded", "User-Agent": "HealthcareSystemFYP/1.0" },
+      body: new URLSearchParams({ data: query }),
+      signal: AbortSignal.timeout(20000),
+    });
+    if (!response.ok) {
+      return res.status(502).json({ message: "Nearby facility search is temporarily unavailable" });
+    }
+    const result = await response.json();
+    const places = (result.elements || [])
+      .map((element) => ({
+        id: String(element.id),
+        name: element.tags?.name || element.tags?.["name:en"] || "",
+        type: element.tags?.amenity,
+        latitude: element.lat ?? element.center?.lat,
+        longitude: element.lon ?? element.center?.lon,
+      }))
+      .filter((place) => place.name && Number.isFinite(place.latitude) && Number.isFinite(place.longitude));
+    return res.json(places);
+  } catch (error) {
+    if (error instanceof z.ZodError) return res.status(400).json({ message: "Invalid location search" });
+    if (error.name === "TimeoutError" || error.name === "AbortError") {
+      return res.status(504).json({ message: "Nearby facility search timed out" });
+    }
+    return next(error);
+  }
+});
+
+router.get("/reverse-geocode", placesLimiter, async (req, res, next) => {
+  try {
+    const input = z
+      .object({
+        latitude: z.coerce.number().min(-90).max(90),
+        longitude: z.coerce.number().min(-180).max(180),
+      })
+      .parse(req.query);
+    const url = new URL("https://nominatim.openstreetmap.org/reverse");
+    url.search = new URLSearchParams({
+      format: "jsonv2",
+      lat: String(input.latitude),
+      lon: String(input.longitude),
+      zoom: "16",
+    });
+    const response = await fetch(url, {
+      headers: { "User-Agent": "HealthcareSystemFYP/1.0" },
+      signal: AbortSignal.timeout(10000),
+    });
+    if (!response.ok) return res.status(502).json({ message: "Location lookup is temporarily unavailable" });
+    const result = await response.json();
+    return res.json({ displayName: result.display_name || null });
+  } catch (error) {
+    if (error instanceof z.ZodError) return res.status(400).json({ message: "Invalid location" });
+    if (error.name === "TimeoutError" || error.name === "AbortError") {
+      return res.status(504).json({ message: "Location lookup timed out" });
+    }
+    return next(error);
+  }
+});
+
+module.exports = router;

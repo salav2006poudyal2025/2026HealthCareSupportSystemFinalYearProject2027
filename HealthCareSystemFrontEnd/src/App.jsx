@@ -1,5 +1,13 @@
-import { useState } from 'react'
+import { lazy, Suspense, useState } from 'react'
+import axios from 'axios'
+import api from './api'
 import './App.css'
+import './portals/portal.css'
+
+const AdminPortal = lazy(() => import('./portals/AdminPortal'))
+const DoctorPortal = lazy(() => import('./portals/DoctorPortal'))
+const PatientPortal = lazy(() => import('./portals/PatientPortal'))
+const SharedRecordsPage = lazy(() => import('./portals/SharedRecordsPage'))
 
 const roles = [
   {
@@ -201,7 +209,6 @@ function LandingPage() {
                 </ul>
                 <div className="role-actions">
                   <a className="button button-primary" href={`/${role.key}/sign-in`}>Sign in <Icon name="arrow" size={16} /></a>
-                  <a className="button button-soft" href={`/${role.key}/sign-up`}>Create account</a>
                 </div>
               </article>
             ))}
@@ -221,15 +228,70 @@ function LandingPage() {
   )
 }
 
-function AuthPage({ role, mode }) {
-  const [submitted, setSubmitted] = useState(false)
+function AuthPage({ role }) {
   const [showPassword, setShowPassword] = useState(false)
-  const isSignUp = mode === 'sign-up'
+  const [loading, setLoading] = useState(false)
+  const [error, setError] = useState('')
+  const [mustChangePassword, setMustChangePassword] = useState(false)
   const roleName = role.name
 
-  function handleSubmit(event) {
+  async function handleSubmit(event) {
     event.preventDefault()
-    setSubmitted(true)
+    setError('')
+    setLoading(true)
+    const formData = new FormData(event.currentTarget)
+    const credentials = {
+      email: formData.get('email'),
+      password: formData.get('password'),
+      role: role.key.toUpperCase(),
+    }
+
+    try {
+      const { data } = await api.post('/auth/login', credentials)
+      if (data.user?.role !== credentials.role || !data.token) {
+        setError('This account is not authorized for the selected portal.')
+        return
+      }
+      sessionStorage.setItem('healthcare-token', data.token)
+      if (data.user.mustChangePassword) {
+        setMustChangePassword(true)
+      } else {
+        window.location.assign(`/${role.key}/dashboard`)
+      }
+    } catch (requestError) {
+      if (axios.isAxiosError(requestError) && !requestError.response) {
+        setError('Unable to connect to the healthcare server. Check that the backend is running and try again.')
+      } else if (requestError.response?.status === 400) {
+        setError('Enter a valid email address and password.')
+      } else if (requestError.response?.status === 401 || requestError.response?.status === 403) {
+        setError('The email or password is incorrect, or this account does not have access to this portal.')
+      } else {
+        setError('Sign-in could not be completed. Please try again.')
+      }
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  async function changePassword(event) {
+    event.preventDefault()
+    setError('')
+    const formData = new FormData(event.currentTarget)
+    const currentPassword = formData.get('currentPassword')
+    const newPassword = formData.get('newPassword')
+    if (newPassword !== formData.get('confirmPassword')) {
+      setError('The new passwords do not match.')
+      return
+    }
+    setLoading(true)
+    try {
+      await api.post('/auth/change-password', { currentPassword, newPassword })
+      window.location.assign(`/${role.key}/dashboard`)
+    } catch (requestError) {
+      setError(requestError.response?.data?.message || 'Password change could not be completed. Check the backend connection and try again.')
+    } finally {
+      setLoading(false)
+    }
   }
 
   return (
@@ -256,42 +318,39 @@ function AuthPage({ role, mode }) {
         <a className="auth-back" href="/"><Icon name="arrowLeft" size={17} /> Back to home</a>
         <div className="auth-form-wrap">
           <div className="auth-form-heading">
-            <span className="auth-form-kicker">{isSignUp ? 'YOUR JOURNEY STARTS HERE' : 'WELCOME BACK'}</span>
-            <h2>{isSignUp ? 'Create your account' : 'Welcome back'}</h2>
-            <p>{isSignUp ? `Join Healthcare System as a ${roleName.toLowerCase()}.` : `Sign in to your ${roleName.toLowerCase()} account to continue.`}</p>
+            <span className="auth-form-kicker">{mustChangePassword ? 'SECURE YOUR ACCOUNT' : 'WELCOME BACK'}</span>
+            <h2>{mustChangePassword ? 'Change your password' : 'Welcome back'}</h2>
+            <p>{mustChangePassword ? 'Set a new password before accessing your portal.' : `Sign in to your ${roleName.toLowerCase()} account to continue.`}</p>
           </div>
 
-          {submitted ? (
-            <div className="demo-notice" role="status">
-              <span className="notice-check"><Icon name="check" size={20} /></span>
-              <h3>{isSignUp ? 'You’re all set to get started.' : 'You’re ready to continue.'}</h3>
-              <p>This frontend demo does not send or store your information. Connect an authentication service to enable account access.</p>
-              <button className="button button-primary notice-button" onClick={() => setSubmitted(false)} type="button">Back to form</button>
-            </div>
-          ) : (
-            <form className="auth-form" onSubmit={handleSubmit}>
-              {isSignUp && <div className="form-field"><label htmlFor="full-name">Full name</label><input id="full-name" name="name" autoComplete="name" placeholder="Your full name" required /></div>}
-              <div className="form-field"><label htmlFor="email">Email address</label><input id="email" name="email" type="email" autoComplete="email" placeholder="you@example.com" required /></div>
-              {isSignUp && role.key === 'doctor' && <div className="form-field"><label htmlFor="specialty">Medical specialty</label><input id="specialty" name="specialty" placeholder="e.g. Family medicine" required /></div>}
-              {isSignUp && role.key === 'admin' && <div className="form-field"><label htmlFor="organization">Organization</label><input id="organization" name="organization" placeholder="Your healthcare organization" required /></div>}
-              <div className="form-field">
-                <div className="label-row"><label htmlFor="password">Password</label>{!isSignUp && <a href="#password-help" onClick={(event) => event.preventDefault()}>Forgot password?</a>}</div>
-                <div className="password-input"><input id="password" name="password" type={showPassword ? 'text' : 'password'} autoComplete={isSignUp ? 'new-password' : 'current-password'} placeholder="At least 8 characters" minLength={8} required /><button type="button" aria-label={showPassword ? 'Hide password' : 'Show password'} onClick={() => setShowPassword((visible) => !visible)}><Icon name="eye" size={18} /></button></div>
-              </div>
-              {isSignUp && <label className="consent-row"><input type="checkbox" required /><span>I agree to the <a href="#terms" onClick={(event) => event.preventDefault()}>Terms of Service</a> and <a href="#privacy" onClick={(event) => event.preventDefault()}>Privacy Policy</a>.</span></label>}
-              <button className="button button-primary auth-submit" type="submit">{isSignUp ? 'Create account' : 'Sign in'} <Icon name="arrow" size={17} /></button>
-              <div className="secure-note"><Icon name="lock" size={14} /> Your information is encrypted and secure</div>
+          {mustChangePassword ? (
+            <form className="auth-form" onSubmit={changePassword}>
+              <div className="form-field"><label htmlFor="currentPassword">Current password</label><input id="currentPassword" name="currentPassword" type="password" autoComplete="current-password" minLength={8} required /></div>
+              <div className="form-field"><label htmlFor="newPassword">New password</label><input id="newPassword" name="newPassword" type="password" autoComplete="new-password" minLength={12} required /></div>
+              <div className="form-field"><label htmlFor="confirmPassword">Confirm new password</label><input id="confirmPassword" name="confirmPassword" type="password" autoComplete="new-password" minLength={12} required /></div>
+              {error && <p className="auth-error" role="alert">{error}</p>}
+              <button className="button button-primary auth-submit" type="submit" disabled={loading}>{loading ? 'Updating…' : 'Update password'}</button>
             </form>
+          ) : (
+            <>
+              <form className="auth-form" onSubmit={handleSubmit}>
+                <div className="form-field"><label htmlFor="email">Email address</label><input id="email" name="email" type="email" autoComplete="username" placeholder="you@example.com" required /></div>
+                <div className="form-field">
+                  <div className="label-row"><label htmlFor="password">Password</label></div>
+                  <div className="password-input"><input id="password" name="password" type={showPassword ? 'text' : 'password'} autoComplete="current-password" placeholder="Your password" minLength={8} required /><button type="button" aria-label={showPassword ? 'Hide password' : 'Show password'} onClick={() => setShowPassword((visible) => !visible)}><Icon name="eye" size={18} /></button></div>
+                </div>
+                {error && <p className="auth-error" role="alert">{error}</p>}
+                <button className="button button-primary auth-submit" type="submit" disabled={loading}>
+                  {loading ? 'Signing in…' : 'Sign in'} {!loading && <Icon name="arrow" size={17} />}
+                </button>
+                <div className="secure-note"><Icon name="lock" size={14} /> Your information is encrypted and secure</div>
+              </form>
+              <div className="role-switch">
+                <span>Looking for a different portal?</span>
+                <div>{roles.filter((item) => item.key !== role.key).map((item) => <a href={`/${item.key}/sign-in`} key={item.key}>{item.name}</a>)}</div>
+              </div>
+            </>
           )}
-
-          <div className="auth-switch">
-            {isSignUp ? 'Already have an account?' : 'New to Healthcare System?'}
-            <a href={`/${role.key}/${isSignUp ? 'sign-in' : 'sign-up'}`}>{isSignUp ? 'Sign in' : 'Create an account'}</a>
-          </div>
-          <div className="role-switch">
-            <span>Looking for a different portal?</span>
-            <div>{roles.filter((item) => item.key !== role.key).map((item) => <a href={`/${item.key}/${mode}`} key={item.key}>{item.name}</a>)}</div>
-          </div>
         </div>
         <p className="auth-disclaimer">Healthcare System is not a substitute for emergency services or professional medical advice.</p>
       </section>
@@ -302,10 +361,25 @@ function AuthPage({ role, mode }) {
 function App() {
   const [, rolePath, mode] = window.location.pathname.split('/')
   const role = roles.find((item) => item.key === rolePath)
-  const validMode = mode === 'sign-in' || mode === 'sign-up'
 
-  if (role && validMode) {
-    return <AuthPage role={role} mode={mode} />
+  if (rolePath === 'shared' && mode) {
+    return <Suspense fallback={<p className="portal-loading">Loading secure records…</p>}><SharedRecordsPage token={mode} /></Suspense>
+  }
+  if (role && (mode === 'sign-in' || mode === 'sign-up')) {
+    if (role.key === 'admin' && mode === 'sign-up') {
+      window.location.replace('/admin/sign-in')
+      return null
+    }
+    return <AuthPage role={role} />
+  }
+  if (rolePath === 'admin' && mode === 'dashboard') {
+    return <Suspense fallback={<p className="portal-loading">Loading Admin portal…</p>}><AdminPortal /></Suspense>
+  }
+  if (rolePath === 'doctor' && mode === 'dashboard') {
+    return <Suspense fallback={<p className="portal-loading">Loading Doctor portal…</p>}><DoctorPortal /></Suspense>
+  }
+  if (rolePath === 'patient' && mode === 'dashboard') {
+    return <Suspense fallback={<p className="portal-loading">Loading Patient portal…</p>}><PatientPortal /></Suspense>
   }
 
   return <LandingPage />
