@@ -10,6 +10,7 @@ import EmergencyCallAction from '../components/EmergencyCallAction'
 import PatientProfileSection from '../components/PatientProfileSection'
 import PatientDoctorFinder from '../components/PatientDoctorFinder'
 import PaginatedItems from '../components/PaginatedItems'
+import Icon from '../components/Icon'
 
 const sections = ['Dashboard', 'My Profile', 'AI Health Assistant', 'Medical Records', 'Find Doctors', 'My Appointments', 'Clinical Updates', 'Emergency']
 const weekdays = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday']
@@ -65,6 +66,7 @@ export default function PatientPortal() {
   const [busy, setBusy] = useState(false)
   const [clearingAppointmentId, setClearingAppointmentId] = useState('')
   const [manualPlace, setManualPlace] = useState('')
+  const [regeneratingCode, setRegeneratingCode] = useState(false)
 
   const load = useCallback(async () => {
     setError('')
@@ -297,6 +299,10 @@ export default function PatientPortal() {
     event.preventDefault()
     const form = event.currentTarget
     const values = Object.fromEntries(new FormData(form))
+    if (!/^\d{8}$/.test(profile?.recipientAccessCode || '') || values.accessCode !== profile.recipientAccessCode) {
+      setError('Your recipient access code is not ready. Reload your profile and try again.')
+      return
+    }
     values.documentIds = Array.from(form.querySelectorAll('input[name="documentIds"]:checked')).map((input) => input.value)
     values.expiresInHours = Number(values.expiresInHours)
     try {
@@ -308,6 +314,22 @@ export default function PatientPortal() {
       await load()
     } catch (requestError) {
       setError(messageFrom(requestError, 'Secure link could not be created.'))
+    }
+  }
+
+  async function regenerateRecipientAccessCode() {
+    if (regeneratingCode) return
+    setRegeneratingCode(true)
+    setError('')
+    setNotice('')
+    try {
+      const { data } = await api.post('/patient/profile/recipient-access-code/regenerate')
+      setProfile((current) => current ? { ...current, recipientAccessCode: data.recipientAccessCode } : current)
+      setNotice('Recipient access code regenerated. Existing links still require their original code.')
+    } catch (requestError) {
+      setError(messageFrom(requestError, 'A new recipient access code could not be generated.'))
+    } finally {
+      setRegeneratingCode(false)
     }
   }
 
@@ -604,7 +626,16 @@ export default function PatientPortal() {
                 <p>Share only selected files. Give the recipient the access code separately.</p>
                 {!documents.length && <p className="portal-muted">Upload a record before creating an external share link.</p>}
                 {documents.map((document) => <label className="portal-checkbox" key={document.id}><input name="documentIds" type="checkbox" value={document.id} />{document.originalName}</label>)}
-                <label>Recipient access code<input name="accessCode" type="password" minLength="8" required /></label>
+                <label>Recipient access code
+                  <span className="recipient-code-field">
+                    <input name="accessCode" type="text" inputMode="numeric" pattern="[0-9]{8}" minLength="8" maxLength="8" value={profile?.recipientAccessCode || ''} readOnly required aria-describedby="recipient-code-help" />
+                    <button className="button button-soft" type="button" disabled={!profile?.recipientAccessCode} onClick={async () => { try { await navigator.clipboard.writeText(profile.recipientAccessCode); setNotice('Recipient access code copied.') } catch { setError('Could not copy the access code. Please copy it manually.') } }}>Copy code</button>
+                    <button className="recipient-code-refresh" type="button" aria-label="Generate new code" title="Generate new code" disabled={!profile?.recipientAccessCode || regeneratingCode} onClick={regenerateRecipientAccessCode}>
+                      <Icon name="refresh" size={18} className={regeneratingCode ? 'recipient-code-refresh-icon is-spinning' : 'recipient-code-refresh-icon'} />
+                    </button>
+                  </span>
+                </label>
+                <small id="recipient-code-help">This saved code will be required to open the secure link.</small>
                 <label>Expires in hours<input name="expiresInHours" type="number" min="1" max="168" defaultValue="24" required /></label>
                 <button className="button button-primary" disabled={!documents.length} type="submit">Create secure link</button>
                 {createdShareUrl && <p className="portal-share-url"><a href={createdShareUrl} rel="noreferrer" target="_blank">{createdShareUrl}</a></p>}

@@ -12,6 +12,8 @@ export default function AuthPage({ role }) {
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
   const [mustChangePassword, setMustChangePassword] = useState(false)
+  const [termsAccepted, setTermsAccepted] = useState(false)
+  const [showTerms, setShowTerms] = useState(false)
   const roleName = role.name
   const identifierLabel = role.key === 'doctor' ? 'Username' : 'Email address'
   const signInSchema = z.object({
@@ -38,7 +40,12 @@ export default function AuthPage({ role }) {
       setLoading(false)
       return
     }
-    const credentials = { ...validation.data, role: role.key.toUpperCase() }
+    if (role.key === 'patient' && !termsAccepted) {
+      setError('Please accept the Terms and Conditions before signing in.')
+      setLoading(false)
+      return
+    }
+    const credentials = { ...validation.data, role: role.key.toUpperCase(), ...(role.key === 'patient' ? { termsAccepted } : {}) }
 
     try {
       const { data } = await api.post('/auth/login', credentials)
@@ -145,8 +152,9 @@ export default function AuthPage({ role }) {
                   <div className="label-row"><label htmlFor="password">Password</label></div>
                   <div className="password-input"><input id="password" {...register('password')} type={showPassword ? 'text' : 'password'} autoComplete="current-password" placeholder="Your password" minLength={8} required /><button type="button" aria-label={showPassword ? 'Hide password' : 'Show password'} onClick={() => setShowPassword((visible) => !visible)}><Icon name="eye" size={18} /></button></div>
                 </div>
+                {role.key === 'patient' && <label className="auth-terms"><input type="checkbox" checked={termsAccepted} onChange={(event) => setTermsAccepted(event.target.checked)} /> <span>I have read and agree to the <button className="text-button" onClick={() => setShowTerms(true)} type="button">Terms and Conditions</button></span></label>}
                 {error && <p className="auth-error" role="alert">{error}</p>}
-                <button className="button button-primary auth-submit" type="submit" disabled={loading}>
+                <button className="button button-primary auth-submit" type="submit" disabled={loading || (role.key === 'patient' && !termsAccepted)}>
                   {loading ? 'Signing in…' : 'Sign in'} {!loading && <Icon name="arrow" size={17} />}
                 </button>
                 <div className="secure-note"><Icon name="lock" size={14} /> Your information is encrypted and secure</div>
@@ -160,6 +168,7 @@ export default function AuthPage({ role }) {
         </div>
         <p className="auth-disclaimer">SmartCare is not a substitute for emergency services or professional medical advice.</p>
       </section>
+      {showTerms && <div className="admin-dialog-backdrop" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) setShowTerms(false) }}><section className="admin-dialog" role="dialog" aria-modal="true" aria-labelledby="terms-title"><h2 id="terms-title">Terms and Conditions</h2><p>By signing in, you agree to use this healthcare portal responsibly, keep your credentials private, and provide accurate information. The portal supports communication and record access and does not replace emergency services or professional medical advice.</p><div className="admin-dialog-actions"><button className="button button-primary" onClick={() => setShowTerms(false)} type="button">Close</button></div></section></div>}
     </main>
   )
 }

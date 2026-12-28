@@ -25,6 +25,7 @@ router.post("/login", loginLimiter, async (req, res, next) => {
         email: z.string().trim().min(3).max(254).optional(),
         password: z.string().min(8),
         role: z.enum(["ADMIN", "DOCTOR", "PATIENT"]).optional(),
+        termsAccepted: z.boolean().optional(),
       })
       .refine((data) => Boolean(data.identifier || data.email), { path: ["identifier"] })
       .parse(req.body);
@@ -43,6 +44,9 @@ router.post("/login", loginLimiter, async (req, res, next) => {
       !(await user.comparePassword(credentials.password))
     ) {
       return res.status(401).json({ message: "Invalid email or password" });
+    }
+    if (user.role === "PATIENT" && credentials.termsAccepted !== true) {
+      return res.status(400).json({ message: "You must accept the Terms and Conditions to sign in." });
     }
 
     const token = jwt.sign({ role: user.role, sessionVersion: user.sessionVersion || 0 }, process.env.JWT_SECRET, {

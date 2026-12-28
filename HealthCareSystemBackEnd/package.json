@@ -4,6 +4,7 @@
     "dev": "nodemon server.js",
     "admin:recover": "node scripts/recover-admin-password.js",
     "migrate": "node scripts/migrate.js",
+    "cleanup:doctors": "node scripts/cleanup-deactivated-doctors.js",
     "test": "node --test test/*.test.js",
     "cloudinary:live": "node scripts/live-cloudinary-check.js"
   },

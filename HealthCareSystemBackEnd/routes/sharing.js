@@ -7,6 +7,7 @@ const { z } = require("zod");
 const { rateLimit } = require("express-rate-limit");
 const MedicalDocument = require("../models/MedicalDocument");
 const SecureShareLink = require("../models/SecureShareLink");
+const PatientProfile = require("../models/PatientProfile");
 const { authenticate, authorize } = require("../middleware/auth");
 const { auditAction } = require("../services/audit");
 const { configureCloudinary, streamPrivateDocument } = require("../services/cloudinary");
@@ -41,10 +42,14 @@ patientRouter.post("/", async (req, res, next) => {
     const input = z
       .object({
         documentIds: z.array(z.string()).min(1).max(10),
-        accessCode: z.string().min(8).max(128),
+        accessCode: z.string().regex(/^\d{8}$/),
         expiresInHours: z.number().int().min(1).max(168),
       })
       .parse(req.body);
+    const profile = await PatientProfile.findOne({ patientId: req.user.id }).select("recipientAccessCode");
+    if (!profile?.recipientAccessCode || input.accessCode !== profile.recipientAccessCode) {
+      return res.status(400).json({ message: "Use your current Recipient Access Code to create a secure link" });
+    }
     if (!input.documentIds.every(mongoose.isValidObjectId)) {
       return res.status(400).json({ message: "One or more document IDs are invalid" });
     }

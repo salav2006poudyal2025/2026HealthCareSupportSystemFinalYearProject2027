@@ -1,4 +1,5 @@
 const express = require("express");
+const crypto = require("node:crypto");
 const Groq = require("groq-sdk");
 const mongoose = require("mongoose");
 const { z } = require("zod");
@@ -49,7 +50,23 @@ const triageSchema = z.object({
 
 router.get("/profile", async (req, res, next) => {
   try {
-    const profile = await PatientProfile.findOne({ patientId: req.user.id });
+    let profile = await PatientProfile.findOne({ patientId: req.user.id });
+    if (!profile) {
+      profile = await PatientProfile.create({ patientId: req.user.id, hospitalId: req.user.hospitalId });
+    }
+    while (!profile.recipientAccessCode) {
+      const recipientAccessCode = String(crypto.randomInt(0, 100000000)).padStart(8, "0");
+      try {
+        const result = await PatientProfile.updateOne(
+          { _id: profile._id, recipientAccessCode: { $exists: false } },
+          { $set: { recipientAccessCode } }
+        );
+        if (result.modifiedCount) profile = await PatientProfile.findById(profile._id);
+        else profile = await PatientProfile.findById(profile._id);
+      } catch (error) {
+        if (error.code !== 11000) throw error;
+      }
+    }
     if (profile) {
       await auditAction({
         actorId: req.user.id,
@@ -70,6 +87,50 @@ router.get("/profile", async (req, res, next) => {
       name: req.user.name,
       email: req.user.email,
     });
+  } catch (error) {
+    return next(error);
+  }
+});
+
+router.post("/profile/recipient-access-code/regenerate", async (req, res, next) => {
+  try {
+    let profile = await PatientProfile.findOne({ patientId: req.user.id });
+    if (!profile) {
+      profile = await PatientProfile.create({ patientId: req.user.id, hospitalId: req.user.hospitalId });
+    }
+
+    for (let attempt = 0; attempt < 20; attempt += 1) {
+      const previousCode = profile.recipientAccessCode;
+      let recipientAccessCode;
+      do {
+        recipientAccessCode = String(crypto.randomInt(0, 100000000)).padStart(8, "0");
+      } while (recipientAccessCode === previousCode);
+
+      try {
+        const updated = await PatientProfile.findOneAndUpdate(
+          { _id: profile._id, recipientAccessCode: previousCode },
+          { $set: { recipientAccessCode } },
+          { returnDocument: "after", runValidators: true }
+        ).select("recipientAccessCode");
+        if (updated) {
+          await auditAction({
+            actorId: req.user.id,
+            hospitalId: req.user.hospitalId,
+            action: "PATIENT_RECIPIENT_ACCESS_CODE_REGENERATED",
+            resourceType: "PatientProfile",
+            resourceId: profile._id,
+          });
+          return res.json({ recipientAccessCode: updated.recipientAccessCode });
+        }
+        profile = await PatientProfile.findById(profile._id).select("recipientAccessCode");
+        if (!profile) return res.status(404).json({ message: "Patient profile not found" });
+      } catch (error) {
+        if (error.code !== 11000) throw error;
+        profile = await PatientProfile.findById(profile._id).select("recipientAccessCode");
+        if (!profile) return res.status(404).json({ message: "Patient profile not found" });
+      }
+    }
+    return res.status(503).json({ message: "A new access code could not be generated. Please try again." });
   } catch (error) {
     return next(error);
   }

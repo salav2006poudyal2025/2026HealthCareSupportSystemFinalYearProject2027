@@ -125,6 +125,16 @@ test("unrecognized Doctor username and password are rejected", async () => {
   }
 });
 
+test("Patient login requires explicit Terms and Conditions acceptance", async () => {
+  const response = await request(app).post("/api/auth/login").send({
+    identifier: "patient@example.test",
+    password: "patient-password",
+    role: "PATIENT",
+  });
+  assert.equal(response.status, 400);
+  assert.match(response.body.message, /accept the Terms and Conditions/);
+});
+
 test("emergency triage is returned before AI configuration is required", async () => {
   const User = require("../models/User");
   const PatientProfile = require("../models/PatientProfile");

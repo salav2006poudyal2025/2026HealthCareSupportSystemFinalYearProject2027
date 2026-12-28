@@ -3,6 +3,7 @@ const mongoose = require("mongoose");
 const patientProfileSchema = new mongoose.Schema(
   {
     patientId: { type: mongoose.Schema.Types.ObjectId, ref: "User", required: true, unique: true },
+    recipientAccessCode: { type: String, match: /^\d{8}$/, default: undefined },
     hospitalId: { type: mongoose.Schema.Types.ObjectId, ref: "Hospital", required: true },
     dateOfBirth: Date,
     phone: { type: String, trim: true },
@@ -16,5 +17,7 @@ const patientProfileSchema = new mongoose.Schema(
   },
   { timestamps: true }
 );
+
+patientProfileSchema.index({ recipientAccessCode:  1 }, { unique: true, sparse: true });
 
 module.exports = mongoose.model("PatientProfile", patientProfileSchema);

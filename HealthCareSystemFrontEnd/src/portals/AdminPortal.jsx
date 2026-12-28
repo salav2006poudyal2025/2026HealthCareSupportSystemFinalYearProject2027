@@ -339,7 +339,7 @@ export default function AdminPortal() {
                   { key: 'phone', label: 'Phone', render: (doctor) => doctor.phone || 'Not provided' },
                   { key: 'specialty', label: 'Specialization', render: (doctor) => doctor.specialty || 'Not provided' },
                   { key: 'department', label: 'Department', render: (doctor) => doctor.department || 'Not assigned' },
-                  { key: 'active', label: 'Status', sortValue: (doctor) => Number(doctor.active), render: (doctor) => <StatusBadge tone={doctor.active ? 'success' : 'neutral'}>{doctor.active ? 'Active' : 'Inactive'}</StatusBadge> },
+                  { key: 'active', label: 'Status', sortValue: (doctor) => Number(doctor.active), render: (doctor) => <span><StatusBadge tone={doctor.active ? 'success' : 'neutral'}>{doctor.active ? 'Active' : 'Inactive'}</StatusBadge>{!doctor.active && doctor.scheduledDeletionAt && <small className="admin-status-detail">Inactive (Scheduled for deletion on {new Date(doctor.scheduledDeletionAt).toLocaleString()})</small>}</span> },
                 ]}
                 getSearchText={(doctor) => [doctor.name, doctor.email, doctor.username, doctor.phone, doctor.specialty, doctor.department].join(' ')}
                 search={searchInput}
@@ -364,7 +364,7 @@ export default function AdminPortal() {
                     <button className="button button-soft" disabled={busy} onClick={() => setDoctorDialog({ doctor })} type="button">Edit</button>
                     <button className="button button-soft" disabled={busy} onClick={() => setPasswordResetDialog({ id: doctor.id, name: doctor.name })} type="button">Reset Password</button>
                     {doctor.active
-                      ? <button className="button button-outline" disabled={busy} onClick={() => setConfirmation({ itemName: doctor.name, message: `Remove ${doctor.name}'s Doctor account? The account will be deactivated.`, action: () => deactivate(`/admin/doctors/${doctor.id}`) })} type="button">Remove</button>
+                      ? <button className="button button-outline" disabled={busy} onClick={() => setConfirmation({ itemName: doctor.name, message: `Remove ${doctor.name}'s Doctor account? They will be inactive immediately and permanently deleted after seven days unless reactivated.`, action: () => deactivate(`/admin/doctors/${doctor.id}`) })} type="button">Remove</button>
                       : <button className="button button-outline" disabled={busy} onClick={() => setActive(`/admin/doctors/${doctor.id}`, true)} type="button">Reactivate</button>}
                   </>
                 )}
@@ -398,7 +398,7 @@ export default function AdminPortal() {
                     {patient.active && <button className="button button-soft" disabled={busy} onClick={() => setPasswordResetDialog({ id: patient.id, name: patient.name })} type="button">Reset Password</button>}
                     {patient.active && <button className="button button-outline" disabled={busy} onClick={() => setConfirmation({
                       itemName: patient.name,
-                      message: `Remove ${patient.name}'s account? The account will be deactivated and active record shares revoked.`,
+                      message: `Permanently delete ${patient.name}'s account and associated profile, records, appointments, shares, and notifications? This action is permanent and cannot be undone.`,
                       action: () => deactivate(`/admin/patients/${patient.id}`),
                     })} type="button">Remove</button>}
                   </>

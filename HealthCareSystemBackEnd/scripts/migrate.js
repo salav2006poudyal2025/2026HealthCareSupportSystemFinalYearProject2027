@@ -1,6 +1,6 @@
 require("dotenv").config();
 const mongoose = require("mongoose");
-const migrations = [require("../migrations/001-session-version")];
+const migrations = [require("../migrations/001-session-version"), require("../migrations/002-recipient-codes-and-doctor-retention")];
 
 async function run() {
   if (!process.env.MONGODB_URI) throw new Error("MONGODB_URI is required to run database migrations");

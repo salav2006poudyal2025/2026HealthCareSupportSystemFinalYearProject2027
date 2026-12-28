@@ -11,6 +11,7 @@ const icons = {
   eye: <><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7-10-7-10-7Z" /><circle cx="12" cy="12" r="3" /></>,
   menu: <><path d="M4 6h16M4 12h16M4 18h16" /></>,
   plus: <><path d="M12 5v14m-7-7h14" /></>,
+  refresh: <><path d="M20 7v5h-5" /><path d="M4 17v-5h5" /><path d="M5.6 9a7 7 0 0 1 11.6-2L20 12M4 12l2.8 5a7 7 0 0 0 11.6-2" /></>,
   arrowLeft: <><path d="M19 12H5m7 7-7-7 7-7" /></>,
 }
 

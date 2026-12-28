@@ -1906,6 +1906,17 @@
 .admin-record-actions .button { min-height: 40px; padding-inline: 16px; }
 .portal-error, .auth-error { color: var(--sc-error); }
 .portal-notice { color: var(--sc-success); }
+.auth-terms { display: flex; align-items: flex-start; gap: 10px; color: var(--sc-ink-soft); }
+.auth-terms input { margin-top: 6px; accent-color: var(--sc-teal); }
+.auth-terms .text-button { padding: 0; border: 0; color: var(--sc-teal); background: transparent; text-decoration: underline; cursor: pointer; }
+.admin-status-detail { display: block; margin-top: 5px; max-width: 260px; }
+.recipient-access-code { display: block; font-variant-numeric: tabular-nums; letter-spacing: .14em; font-size: 1.35rem; }
+.recipient-code-field { display: flex; align-items: center; gap: 10px; }
+.recipient-code-field input[readonly] { flex: 1; font-variant-numeric: tabular-nums; letter-spacing: .12em; }
+.recipient-code-refresh { display: inline-grid; width: 42px; height: 42px; flex: 0 0 42px; place-items: center; padding: 0; border: 1px solid var(--sc-line); border-radius: 50%; color: var(--sc-teal); background: var(--sc-surface); cursor: pointer; }
+.recipient-code-refresh:disabled { opacity: .55; cursor: wait; }
+.recipient-code-refresh-icon.is-spinning { animation: recipient-code-refresh-spin .8s linear infinite; }
+@keyframes recipient-code-refresh-spin { to { transform: rotate(360deg); } }
 
 /* Container queries make dashboard cards adapt to their actual column width. */
 @container (max-width: 480px) {

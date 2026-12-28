@@ -14,6 +14,8 @@ const userSchema = new mongoose.Schema(
     specialty: { type: String, trim: true, default: null },
     phone: { type: String, trim: true, maxlength: 30 },
     active: { type: Boolean, default: true },
+    deactivatedAt: { type: Date, default: null },
+    scheduledDeletionAt: { type: Date, default: null },
     mustChangePassword: { type: Boolean, default: false },
     sessionVersion: { type: Number, default: 0, min: 0 },
   },

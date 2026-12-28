@@ -9,6 +9,12 @@ const Department = require("../models/Department");
 const EmergencyContact = require("../models/EmergencyContact");
 const PatientAccessPermission = require("../models/PatientAccessPermission");
 const SecureShareLink = require("../models/SecureShareLink");
+const Appointment = require("../models/Appointment");
+const MedicalDocument = require("../models/MedicalDocument");
+const ClinicalUpdate = require("../models/ClinicalUpdate");
+const ClinicalUpdateState = require("../models/ClinicalUpdateState");
+const Notification = require("../models/Notification");
+const { configureCloudinary, deletePrivateDocument } = require("../services/cloudinary");
 const { authenticate, authorize } = require("../middleware/auth");
 const { isValidPhoneNumber } = require("../utils/phoneNumber");
 const { auditAction } = require("../services/audit");
@@ -166,6 +172,10 @@ router.patch("/doctors/:id", async (req, res, next) => {
       hospitalId: req.user.hospitalId,
     }).select("department departmentId");
     if (!currentDoctor) return res.status(404).json({ message: "Doctor not found" });
+    if (data.active === true) {
+      data.deactivatedAt = null;
+      data.scheduledDeletionAt = null;
+    }
     if (data.email) {
       const conflictingAccounts = await User.findByNormalizedEmail(data.email)
         .where("_id")
@@ -237,7 +247,7 @@ router.delete("/doctors/:id", async (req, res, next) => {
     if (!mongoose.Types.ObjectId.isValid(req.params.id)) return res.status(400).json({ message: "Invalid Doctor ID" });
     const doctor = await User.findOneAndUpdate(
       { _id: req.params.id, role: "DOCTOR", hospitalId: req.user.hospitalId },
-      { $set: { active: false } },
+      { $set: { active: false, deactivatedAt: new Date(), scheduledDeletionAt: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000) } },
       { returnDocument: "after" }
     );
     if (!doctor) return res.status(404).json({ message: "Doctor not found" });
@@ -326,24 +336,31 @@ router.delete("/patients/:id", async (req, res, next) => {
     if (!mongoose.Types.ObjectId.isValid(req.params.id)) {
       return res.status(400).json({ message: "Invalid Patient ID" });
     }
-    const patient = await User.findOneAndUpdate(
-      { _id: req.params.id, role: "PATIENT", hospitalId: req.user.hospitalId },
-      { $set: { active: false } },
-      { returnDocument: "after" }
-    ).select("-passwordHash");
+    const patient = await User.findOne({ _id: req.params.id, role: "PATIENT", hospitalId: req.user.hospitalId }).select("_id");
     if (!patient) return res.status(404).json({ message: "Patient not found" });
-
-    const revokedAt = new Date();
-    await Promise.all([
-      PatientAccessPermission.updateMany(
-        { patientId: patient.id, revokedAt: null },
-        { $set: { revokedAt } }
-      ),
-      SecureShareLink.updateMany(
-        { patientId: patient.id, revokedAt: null },
-        { $set: { revokedAt } }
-      ),
-    ]);
+    const patientId = patient._id;
+    const documents = await MedicalDocument.find({ patientId }).select("+cloudinaryPublicId resourceType");
+    if (documents.length && !configureCloudinary()) {
+      return res.status(503).json({ message: "Secure document storage is unavailable; patient deletion was not completed" });
+    }
+    await Promise.all(documents.map((document) => deletePrivateDocument(document.cloudinaryPublicId, document.resourceType)));
+    const updateIds = await ClinicalUpdate.find({ patientId }).distinct("_id");
+    const session = await mongoose.startSession();
+    try {
+      await session.withTransaction(async () => {
+        await PatientProfile.deleteMany({ patientId }, { session });
+        await Appointment.deleteMany({ patientId }, { session });
+        await MedicalDocument.deleteMany({ patientId }, { session });
+        await ClinicalUpdate.deleteMany({ patientId }, { session });
+        await ClinicalUpdateState.deleteMany({ patientId, updateId: { $in: updateIds } }, { session });
+        await PatientAccessPermission.deleteMany({ patientId }, { session });
+        await SecureShareLink.deleteMany({ patientId }, { session });
+        await Notification.deleteMany({ userId: patientId }, { session });
+        await User.deleteOne({ _id: patientId, role: "PATIENT", hospitalId: req.user.hospitalId }, { session });
+      });
+    } finally {
+      await session.endSession();
+    }
     return res.status(204).send();
   } catch (error) {
     return next(error);

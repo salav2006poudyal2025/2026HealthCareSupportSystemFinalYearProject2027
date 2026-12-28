@@ -14,6 +14,8 @@ describe('AuthPage', () => {
     render(<AuthPage role={{ key: 'patient', name: 'Patient', tone: 'patient', icon: 'heart' }} />)
     expect(screen.getByLabelText('Email address')).toBeRequired()
     expect(screen.getByLabelText('Password')).toBeRequired()
+    expect(screen.getByRole('button', { name: /sign in/i })).toBeDisabled()
+    expect(screen.getByRole('checkbox')).toBeInTheDocument()
   })
 
   it('uses the Admin-assigned username for Doctor sign-in', async () => {
@@ -46,6 +48,7 @@ describe('AuthPage', () => {
     })
     fireEvent.change(screen.getByLabelText('Email address'), { target: { value: 'patient@example.com' } })
     fireEvent.change(screen.getByLabelText('Password'), { target: { value: 'Password123!' } })
+    fireEvent.click(screen.getByRole('checkbox'))
     fireEvent.click(screen.getByRole('button', { name: /sign in/i }))
     await screen.findByText('Change your password')
     fireEvent.change(screen.getByLabelText('Current password'), { target: { value: 'Password123!' } })
