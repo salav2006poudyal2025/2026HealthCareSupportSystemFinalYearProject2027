@@ -713,17 +713,19 @@ export default function PatientPortal() {
               <article className="portal-card emergency-actions">
                 <h2>Emergency support</h2>
                 <p>If you may be experiencing a medical emergency, seek immediate professional help.</p>
-                <EmergencyCallAction emergency={emergency} status={emergencyStatus} />
-                <button className="button button-primary" onClick={() => findNearby('all')} type="button" disabled={busy}>{busy ? 'Finding…' : 'Use my current location'}</button>
-                <div className="portal-actions">
+                <EmergencyCallAction emergency={emergency} status={emergencyStatus} variant="page" />
+                <div className="emergency-quick-actions">
+                  <button className="button button-primary" onClick={() => findNearby('all')} type="button" disabled={busy}>{busy ? 'Finding…' : 'Use my current location'}</button>
                   <button className="button button-outline" onClick={() => findNearby('hospital', null, true)} type="button" disabled={busy}>Find nearby hospitals</button>
                   <button className="button button-outline" onClick={() => findNearby('pharmacy', null, true)} type="button" disabled={busy}>Find nearby pharmacies</button>
                 </div>
-                <form className="portal-form" onSubmit={searchPlace}>
+                <section className="emergency-place-search">
                   <h3>Search for a place</h3>
-                  <label>City, area, address, or place name<input type="text" value={manualPlace} onChange={(event) => setManualPlace(event.target.value)} minLength="2" maxLength="300" placeholder="e.g. Kathmandu, Nepal" required /></label>
-                  <button className="button button-soft" type="submit" disabled={busy}>Search this place</button>
-                </form>
+                  <form className="portal-form emergency-place-search-form" onSubmit={searchPlace}>
+                    <label>City, area, address, or place name<input type="text" value={manualPlace} onChange={(event) => setManualPlace(event.target.value)} minLength="2" maxLength="300" placeholder="e.g. Kathmandu, Nepal" required /></label>
+                    <button className="button button-outline emergency-search-submit" type="submit" disabled={busy}>Search this place</button>
+                  </form>
+                </section>
                 {locationName && <p>{locationName}</p>}
               </article>
               {location && (

@@ -95,7 +95,7 @@ export default function LandingPage() {
 
       <section className="relative isolate overflow-hidden border-b border-[#dfe7ef] bg-white">
         <div className="pointer-events-none absolute -right-36 top-12 -z-10 size-[520px] rounded-full border border-[#138d85]/10 bg-[#dff4ee]/40 blur-3xl" />
-        <div className="mx-auto grid max-w-7xl items-center gap-12 px-5 pb-16 pt-14 sm:px-8 sm:pb-20 sm:pt-20 lg:grid-cols-[1.02fr_.98fr] lg:gap-16 lg:py-24">
+        <div className="mx-auto grid max-w-7xl items-center gap-10 px-5 pt-8 pb-12 sm:px-8 sm:pt-10 sm:pb-16 lg:grid-cols-2 lg:gap-12 lg:pt-14 lg:pb-20">
           <div className="max-w-2xl">
             <div className="mb-6 inline-flex items-center gap-2 rounded-full border border-[#bfe5dc] bg-[#e8f7f2] px-3.5 py-2 text-xs font-bold tracking-wide text-[#126e68]"><span className="size-2 rounded-full bg-[#138d85]" />Admin-Verified Healthcare Platform</div>
             <h1 className="font-[Georgia] text-[42px] font-semibold leading-[1.08] tracking-[-.045em] text-[#18343e] sm:text-6xl lg:text-[68px]">Your health journey,<br className="hidden sm:block" /> safely <span className="text-[#138d85]">connected.</span></h1>
@@ -171,10 +171,10 @@ export default function LandingPage() {
       </section>
 
       <footer className="bg-[#163a40] text-white">
-        <div className="mx-auto max-w-7xl px-5 pb-8 pt-12 sm:px-8 sm:pt-14">
-          <div className="rounded-2xl border border-white/10 bg-white/[.06] p-6 sm:p-8"><div className="flex items-start gap-4"><span className="grid size-11 shrink-0 place-items-center rounded-xl bg-white/10 text-[#8de0d4]"><ShieldCheck size={22} /></span><div><h2 className="font-[Georgia] text-xl font-semibold">Medical &amp; Privacy Disclaimer</h2><p className="mt-2 max-w-4xl text-sm leading-6 text-[#d0e0df]">SmartCare provides action-oriented healthcare navigation only. It does not diagnose medical conditions, prescribe medication, or automatically analyze uploaded documents. In a life-threatening emergency, call your local emergency number immediately.</p></div></div></div>
-          <div className="mt-9 flex flex-col gap-6 border-b border-white/10 pb-7 md:flex-row md:items-center md:justify-between"><Wordmark light /><nav className="flex flex-wrap gap-x-6 gap-y-3 text-sm text-[#d0e0df]" aria-label="Footer navigation"><Link className="hover:text-white" to="/">Home</Link><Link className="hover:text-white" to="/#how-it-works">How It Works</Link><Link className="hover:text-white" to="/#features">Features</Link><Link className="hover:text-white" to="/emergency">Emergency</Link><Link className="hover:text-white" to="/#portals">Sign In</Link></nav></div>
-          <div className="flex flex-col gap-2 pt-5 text-xs text-[#a7c3c0] sm:flex-row sm:items-center sm:justify-between"><span>© {new Date().getFullYear()} SmartCare</span><span>Informational guidance does not replace professional medical advice.</span></div>
+        <div className="mx-auto max-w-6xl px-6 py-12">
+          <div className="rounded-2xl border border-white/10 bg-white/5 px-6 py-5"><div className="flex items-start gap-4"><span className="grid size-11 shrink-0 place-items-center rounded-xl bg-white/10 text-[#8de0d4]"><ShieldCheck size={22} /></span><div><h2 className="font-sans text-xl font-semibold">Medical &amp; Privacy Disclaimer</h2><p className="mt-2 max-w-3xl text-sm leading-6 text-[#d0e0df]">SmartCare provides action-oriented healthcare navigation only. It does not diagnose medical conditions, prescribe medication, or automatically analyze uploaded documents. In a life-threatening emergency, call your local emergency number immediately.</p></div></div></div>
+          <div className="mt-8 flex flex-col items-center justify-between gap-4 sm:flex-row"><Wordmark light /><nav className="flex flex-wrap justify-center gap-6 text-sm text-white/70" aria-label="Footer navigation"><Link className="transition-colors hover:text-teal-300" to="/">Home</Link><Link className="transition-colors hover:text-teal-300" to="/#how-it-works">How It Works</Link><Link className="transition-colors hover:text-teal-300" to="/#features">Features</Link><Link className="transition-colors hover:text-teal-300" to="/emergency">Emergency</Link><Link className="transition-colors hover:text-teal-300" to="/#portals">Sign In</Link></nav></div>
+          <div className="mt-5 flex flex-col items-center gap-2 border-t border-white/10 pt-5 text-center text-xs text-white/70 sm:flex-row sm:justify-between sm:text-left sm:text-sm"><span>© {new Date().getFullYear()} SmartCare</span><span>Informational guidance does not replace professional medical advice.</span></div>
         </div>
       </footer>
     </main>

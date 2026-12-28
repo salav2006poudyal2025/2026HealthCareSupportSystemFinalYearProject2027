@@ -1,19 +1,27 @@
+import { PhoneCall } from 'lucide-react'
 import { phoneNumberHref } from '../utils/phoneNumber'
 
-export default function EmergencyCallAction({ emergency, status }) {
+export default function EmergencyCallAction({ emergency, status, variant = 'compact' }) {
   const callHref = phoneNumberHref(emergency?.emergencyNumber)
   const callLabel = emergency?.emergencyLabel || 'hospital emergency'
+  const isPageVariant = variant === 'page'
 
   return (
-    <div className="emergency-contact-action">
+    <div className={`emergency-contact-action${isPageVariant ? ' emergency-contact-banner' : ''}`}>
       <div>
         <span className="patient-emergency-label">HOSPITAL EMERGENCY CONTACT</span>
         <h3>{emergency?.emergencyLabel || 'Emergency number'}</h3>
       </div>
       {callHref ? (
         <a className="button button-emergency emergency-call-link" href={callHref} aria-label={`Call ${callLabel}`}>
-          <span>Call {emergency?.emergencyLabel || 'hospital emergency'}</span>
-          <strong>{emergency.emergencyNumber}</strong>
+          {isPageVariant ? (
+            <>
+              <PhoneCall size={20} aria-hidden="true" />
+              <span><span>Call {emergency?.emergencyLabel || 'hospital emergency'}</span><strong>{emergency.emergencyNumber}</strong></span>
+            </>
+          ) : (
+            <><span>Call {emergency?.emergencyLabel || 'hospital emergency'}</span><strong>{emergency.emergencyNumber}</strong></>
+          )}
         </a>
       ) : status === 'loading' ? (
         <p role="status">Loading the hospital emergency contact…</p>

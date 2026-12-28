@@ -953,6 +953,17 @@
   line-height: 1.5;
 }
 
+.emergency-contact-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+  padding: 20px;
+  border: 1px solid #fecaca;
+  border-radius: 12px;
+  background: #fff;
+}
+
 .emergency-call-link {
   display: flex;
   flex-direction: column;
@@ -964,8 +975,65 @@
   text-decoration: none;
 }
 
+.emergency-contact-banner .emergency-call-link {
+  flex-direction: row;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 18px;
+}
+
+.emergency-contact-banner .emergency-call-link > span {
+  display: grid;
+  gap: 2px;
+}
+
 .emergency-call-link strong {
   font-size: 17px;
+}
+
+.emergency-actions {
+  display: grid;
+  gap: 20px;
+}
+
+.emergency-quick-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+}
+
+.emergency-quick-actions .button {
+  min-height: 48px;
+}
+
+.emergency-place-search {
+  margin-top: 2px;
+  padding-top: 20px;
+  border-top: 1px solid #dfe7ef;
+}
+
+.emergency-place-search > h3 {
+  margin: 0 0 14px;
+  color: #142d4e;
+}
+
+.emergency-place-search-form {
+  display: flex;
+  flex-direction: row;
+  align-items: flex-end;
+  gap: 12px;
+}
+
+.emergency-place-search-form > label {
+  min-width: 0;
+  flex: 1;
+}
+
+.emergency-search-submit {
+  min-height: 48px;
+  flex-shrink: 0;
+  white-space: nowrap;
 }
 
 .button-emergency {
@@ -1463,9 +1531,9 @@
 
 .doctor-finder-filters {
   display: grid;
-  grid-template-columns: minmax(220px, 1.5fr) repeat(2, minmax(150px, 1fr)) auto;
+  grid-template-columns: minmax(0, 2fr) repeat(2, minmax(160px, .9fr)) auto;
   align-items: end;
-  gap: 14px;
+  gap: 16px;
 }
 
 .doctor-finder-filters label {
@@ -1479,6 +1547,27 @@
 .doctor-finder-filters input,
 .doctor-finder-filters select {
   width: 100%;
+  height: 44px;
+  padding: 10px 14px;
+  border: 1px solid #e2e8f0;
+  border-radius: 12px;
+  background: #f8fafc;
+  color: #18343e;
+  font: inherit;
+  font-weight: 450;
+}
+
+.doctor-finder-filters input:focus,
+.doctor-finder-filters select:focus {
+  border-color: #0d9488;
+  outline: none;
+  box-shadow: 0 0 0 3px rgba(13, 148, 136, .16);
+}
+
+.doctor-finder-filters > .button {
+  min-height: 44px;
+  padding-inline: 16px;
+  white-space: nowrap;
 }
 
 .doctor-result-count {
@@ -1997,6 +2086,22 @@
   .notification-heading { align-items: flex-start; flex-direction: column; }
   .notification-actions { width: 100%; }
   .notification-actions .button { flex: 1; }
+  .emergency-contact-banner { align-items: stretch; flex-direction: column; }
+  .emergency-contact-banner .emergency-call-link { justify-content: flex-start; }
+  .emergency-quick-actions { align-items: stretch; flex-direction: column; }
+  .emergency-quick-actions .button { width: 100%; }
+  .emergency-place-search-form { align-items: stretch; flex-direction: column; }
+  .emergency-search-submit { width: 100%; }
+}
+
+@media (max-width: 760px) {
+  .doctor-finder-filters {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .doctor-finder-filters > .button {
+    width: 100%;
+  }
 }
 
 @media (max-width: 760px) {

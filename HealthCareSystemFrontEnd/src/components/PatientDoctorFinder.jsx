@@ -34,7 +34,7 @@ export default function PatientDoctorFinder({ doctors, onRequestAppointment }) {
     <section className="doctor-finder" aria-label="Find a doctor">
       <div className="portal-card doctor-finder-filters">
         <label>Search by name or specialization
-          <input type="search" value={search} onChange={(event) => setSearch(event.target.value)} />
+          <input type="search" placeholder="Search doctors or specialties..." value={search} onChange={(event) => setSearch(event.target.value)} />
         </label>
         <label>Department
           <select value={department} onChange={(event) => setDepartment(event.target.value)}>
