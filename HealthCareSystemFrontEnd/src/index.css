@@ -1,19 +1,40 @@
 @import "tailwindcss";
 
+/* Palette and spacing tokens keep every surface on a shared 8px rhythm. */
 :root {
-  font-family: "DM Sans", "Segoe UI", sans-serif;
+  color-scheme: light;
+  --sc-ink: #18343e;
+  --sc-ink-soft: #345258;
+  --sc-copy: #345258;
+  --sc-muted: #63787a;
+  --sc-paper: #f6f9fc;
+  --sc-surface: #ffffff;
+  --sc-surface-raised: #ffffff;
+  --sc-line: #dfe7ef;
+  --sc-teal: #138d85;
+  --sc-teal-bright: #1d9a8d;
+  --sc-accent: #168d83;
+  --sc-coral: #dc2626;
+  --sc-success: #15803d;
+  --sc-warning: #b45309;
+  --sc-error: #dc2626;
+  --sc-shadow: 0 24px 64px rgb(26 80 83 / 12%);
+  --sc-shadow-soft: 0 8px 28px rgb(27 69 64 / 4%);
+  --sc-space-1: 8px;
+  --sc-space-2: 16px;
+  --sc-space-3: 24px;
+  --sc-space-4: 32px;
+  --sc-space-5: 40px;
+  --sc-space-6: 48px;
+  --sc-space-8: 64px;
+  --sc-radius-sm: 8px;
+  --sc-radius-md: 16px;
+  --sc-radius-lg: 24px;
+  --sc-font-body: "Trebuchet MS", "Segoe UI", sans-serif;
+  --sc-font-display: Georgia, "Iowan Old Style", "Times New Roman", serif;
+  font-family: var(--sc-font-body);
   color: #172b4d;
-  background: #f6f9fc;
-  --smartcare-navy: #142d4e;
-  --smartcare-blue: #2563eb;
-  --smartcare-teal: #0d9488;
-  --smartcare-bg: #f6f9fc;
-  --smartcare-text: #172b4d;
-  --smartcare-muted: #64748b;
-  --smartcare-border: #dfe7ef;
-  --smartcare-success: #15803d;
-  --smartcare-warning: #b45309;
-  --smartcare-error: #dc2626;
+  background: var(--sc-paper);
   font-synthesis: none;
   text-rendering: optimizeLegibility;
   -webkit-font-smoothing: antialiased;
@@ -27,13 +48,26 @@
   box-sizing: border-box;
 }
 
+html {
+  min-width: 320px;
+  background: var(--sc-paper);
+}
+
 body {
   min-width: 320px;
+  min-height: 100vh;
   margin: 0;
+  background: #f6f9fc;
+  color: #172b4d;
+  font-family: var(--sc-font-body);
+  font-size: 16px;
+  line-height: 1.6;
 }
 
 button,
-input {
+input,
+select,
+textarea {
   font: inherit;
 }
 
@@ -47,16 +81,28 @@ a {
   text-decoration: none;
 }
 
-button:focus-visible,
-a:focus-visible,
-input:focus-visible,
-select:focus-visible,
-textarea:focus-visible {
-  outline: 3px solid rgba(31, 160, 151, .35);
+:where(button, a, input, select, textarea, [tabindex]):focus-visible {
+  outline: 3px solid #138d85;
   outline-offset: 3px;
+  box-shadow: 0 0 0 5px #ffffff;
 }
 
 ::selection {
-  color: #fff;
-  background: #168d86;
+  color: #ffffff;
+  background: #138d85;
+}
+
+#root {
+  min-height: 100vh;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    scroll-behavior: auto !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
 }

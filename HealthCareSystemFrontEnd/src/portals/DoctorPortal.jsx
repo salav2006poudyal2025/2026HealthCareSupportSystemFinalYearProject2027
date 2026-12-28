@@ -19,6 +19,7 @@ export default function DoctorPortal() {
   const [patients, setPatients] = useState([])
   const [appointments, setAppointments] = useState([])
   const [documents, setDocuments] = useState([])
+  const [doctorName, setDoctorName] = useState('')
   const [selectedProfile, setSelectedProfile] = useState(null)
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
@@ -52,6 +53,15 @@ export default function DoctorPortal() {
   useEffect(() => {
     if (authorized === 'authorized') void Promise.resolve().then(load)
   }, [authorized, load])
+
+  useEffect(() => {
+    if (authorized !== 'authorized') return
+    api.get('/auth/me')
+      .then(({ data }) => setDoctorName(data.name || ''))
+      .catch((requestError) => {
+        if ([401, 403].includes(requestError.response?.status)) signOut('/doctor/sign-in')
+      })
+  }, [authorized])
 
   const handleNotification = useCallback((notification) => {
     setNotice(notification.message)
@@ -142,6 +152,7 @@ export default function DoctorPortal() {
     <AppShell
       role="doctor"
       roleLabel="Doctor"
+      userName={doctorName}
       sections={sections}
       activeSection={section}
       onSectionChange={setSection}

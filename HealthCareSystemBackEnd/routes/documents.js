@@ -162,12 +162,23 @@ router.get("/:id/download", async (req, res, next) => {
 
 router.delete("/:id", async (req, res, next) => {
   try {
-    if (req.user.role !== "PATIENT") return res.status(403).json({ message: "Only the owning Patient can archive documents" });
-    const document = await MedicalDocument.findOneAndUpdate(
-      { _id: req.params.id, patientId: req.user.id, archivedAt: null },
-      { $set: { archivedAt: new Date() } },
-      { returnDocument: "after" }
-    ).select("+cloudinaryPublicId");
+    if (req.user.role !== "PATIENT") return res.status(403).json({ message: "Only the owning Patient can delete documents" });
+    if (!mongoose.isValidObjectId(req.params.id)) return res.status(404).json({ message: "Document not found" });
+    const candidate = await MedicalDocument.findOne({
+      _id: req.params.id,
+      patientId: req.user.id,
+      archivedAt: null,
+    }).select("+cloudinaryPublicId");
+    if (!candidate) return res.status(404).json({ message: "Document not found" });
+    if (!configureCloudinary()) return cloudinaryUnavailable(res);
+
+    // Remove the private file first so a successful response means storage is gone too.
+    await deletePrivateDocument(candidate.cloudinaryPublicId, candidate.resourceType);
+    const document = await MedicalDocument.findOneAndDelete({
+      _id: candidate._id,
+      patientId: req.user.id,
+      archivedAt: null,
+    }).select("+cloudinaryPublicId");
     if (!document) return res.status(404).json({ message: "Document not found" });
 
     const revokedAt = new Date();
@@ -181,15 +192,10 @@ router.delete("/:id", async (req, res, next) => {
         { $set: { revokedAt } }
       ),
     ]);
-    if (configureCloudinary()) {
-      await deletePrivateDocument(document.cloudinaryPublicId, document.resourceType).catch((error) => {
-        console.error("Private document cleanup failed", error?.name || "UnknownCloudinaryError");
-      });
-    }
     await auditAction({
       actorId: req.user.id,
       hospitalId: document.hospitalId,
-      action: "MEDICAL_DOCUMENT_ARCHIVED",
+      action: "MEDICAL_DOCUMENT_DELETED",
       resourceType: "MedicalDocument",
       resourceId: document._id,
     });

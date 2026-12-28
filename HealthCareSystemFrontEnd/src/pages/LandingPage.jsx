@@ -4,8 +4,8 @@ import { roles } from '../data/roles'
 
 export default function LandingPage() {
   return (
-    <main className="min-h-screen">
-      <header className="site-header">
+    <main className="min-h-screen care-site">
+      <header className="site-header care-site__header">
         <div className="page-wrap header-inner">
           <Brand />
           <nav className="desktop-nav" aria-label="Main navigation">
@@ -18,7 +18,7 @@ export default function LandingPage() {
         </div>
       </header>
 
-      <section className="hero-section">
+      <section className="hero-section care-site__hero">
         <div className="hero-blob hero-blob-one" />
         <div className="hero-blob hero-blob-two" />
         <div className="page-wrap hero-layout">
@@ -74,7 +74,7 @@ export default function LandingPage() {
         </div>
       </section>
 
-      <section className="intro-section" id="how-it-works">
+      <section className="intro-section care-site__intro" id="how-it-works">
         <div className="page-wrap intro-layout">
           <div className="section-kicker">A HEALTHIER WAY FORWARD</div>
           <div className="intro-content">
@@ -92,7 +92,7 @@ export default function LandingPage() {
         </div>
       </section>
 
-      <section className="features-section" id="features">
+      <section className="features-section care-site__features" id="features">
         <div className="page-wrap">
           <div className="section-heading">
             <div>
@@ -110,7 +110,7 @@ export default function LandingPage() {
         </div>
       </section>
 
-      <section className="roles-section" id="roles">
+      <section className="roles-section care-site__roles" id="roles">
         <div className="page-wrap">
           <div className="roles-heading">
             <div className="section-kicker">A PLACE FOR EVERYONE</div>
@@ -139,7 +139,7 @@ export default function LandingPage() {
         </div>
       </section>
 
-      <footer className="site-footer">
+      <footer className="site-footer care-site__footer">
         <div className="page-wrap footer-content">
           <div><Brand light /><p>Connected care, made a little simpler.</p></div>
           <div className="footer-links"><a href="#features">Features</a><a href="#roles">Get started</a><a href="#how-it-works">About the platform</a></div>

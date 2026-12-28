@@ -278,16 +278,16 @@ export default function PatientPortal() {
     }
   }
 
-  async function archiveDocument(documentId) {
-    if (!window.confirm('Archive this document? Active sharing permissions will be revoked.')) return
+  async function deleteDocument(documentId) {
+    if (!window.confirm('Permanently delete this document? Active sharing permissions will be revoked.')) return
     if (busy) return
     setBusy(true)
     try {
       await api.delete(`/documents/${documentId}`)
-      setNotice('Document archived and active shares revoked.')
+      setNotice('Document permanently deleted and active shares revoked.')
       await load()
     } catch (requestError) {
-      setError(messageFrom(requestError, 'Document could not be archived.'))
+      setError(messageFrom(requestError, 'Document could not be deleted.'))
     } finally {
       setBusy(false)
     }
@@ -595,7 +595,7 @@ export default function PatientPortal() {
                   </form>
                   <button className="button button-outline" onClick={() => showDocumentShares(document.id)} type="button">Show shares</button>
                   {(documentShares[document.id] || []).map((share) => <button className="text-button" key={share.id} onClick={() => revokeDocumentShare(document.id, share.doctorId?.id)} type="button">Revoke {share.doctorId?.name || 'Doctor'}</button>)}
-                  <button className="button button-outline" onClick={() => archiveDocument(document.id)} type="button">Archive</button>
+                  <button className="button button-outline" disabled={busy} onClick={() => deleteDocument(document.id)} type="button">Delete</button>
                 </article>
               )} />
               {!documents.length && <p className="portal-empty">No records uploaded yet.</p>}

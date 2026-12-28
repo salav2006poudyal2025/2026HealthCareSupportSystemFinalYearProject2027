@@ -1,6 +1,5 @@
 import { useEffect, useState } from 'react'
 import {
-  Bell,
   ChevronRight,
   LayoutDashboard,
   LogOut,
@@ -38,19 +37,20 @@ export function AppShell({
   }
 
   return (
-    <main className={`portal-page app-shell app-shell-${role}`}>
-      <aside className={`app-sidebar ${menuOpen ? 'app-sidebar-open' : ''}`} aria-label={`${roleLabel} navigation`}>
-        <div className="app-sidebar-brand">
+    <main className={`portal-page app-shell care-shell app-shell-${role}`}>
+      <a className="care-shell__skip-link" href="#care-shell-content">Skip to main content</a>
+      <aside className={`app-sidebar care-shell__sidebar ${menuOpen ? 'app-sidebar-open' : ''}`} aria-label={`${roleLabel} navigation`}>
+        <div className="app-sidebar-brand care-shell__brand">
           <Brand />
           <button className="app-sidebar-close" type="button" aria-label="Close navigation" onClick={() => setMenuOpen(false)}>
             <X size={20} />
           </button>
         </div>
-        <div className="app-role-card">
+        <div className="app-role-card care-shell__role-card">
           <span className="app-role-icon"><ShieldCheck size={18} /></span>
           <div><small>SmartCare workspace</small><strong>{roleLabel}</strong></div>
         </div>
-        <nav className="portal-nav app-nav" aria-label={`${roleLabel} sections`}>
+        <nav className="portal-nav app-nav care-shell__nav" aria-label={`${roleLabel} sections`}>
           {sections.map((item) => (
             <button
               className={activeSection === item ? 'active' : ''}
@@ -64,32 +64,24 @@ export function AppShell({
             </button>
           ))}
         </nav>
-        <button className="app-signout" type="button" onClick={onSignOut}>
+        <button className="app-signout care-shell__signout" type="button" onClick={onSignOut}>
           <LogOut size={17} />
           Sign out
         </button>
       </aside>
-      {menuOpen && <button className="app-overlay" type="button" aria-label="Close navigation" onClick={() => setMenuOpen(false)} />}
-      <div className="app-workspace">
-        <header className="app-topbar">
-          <button className="app-menu-button" type="button" aria-label="Open navigation" onClick={() => setMenuOpen(true)}>
+      {menuOpen && <button className="app-overlay care-shell__overlay" type="button" aria-label="Close navigation" onClick={() => setMenuOpen(false)} />}
+      <div className="app-workspace care-shell__workspace">
+        <header className="app-topbar care-shell__topbar">
+          <button className="app-menu-button care-shell__menu-button" type="button" aria-label="Open navigation" onClick={() => setMenuOpen(true)}>
             <Menu size={21} />
           </button>
-          <div className="app-breadcrumb"><span>SmartCare</span><ChevronRight size={14} /><strong>{activeSection}</strong></div>
-          <div className="app-topbar-actions">
-            {userName && <span className="app-user-name" title={userName}>{userName}</span>}
-            <button
-              className="app-notification-icon"
-              type="button"
-              aria-label="View notifications"
-              onClick={() => document.querySelector('.notification-center')?.scrollIntoView({ behavior: 'smooth', block: 'start' })}
-            >
-              <Bell size={18} /><i />
-            </button>
-            <span className="app-user-avatar" aria-label={`${userName || roleLabel} account`}><UserRound size={18} /></span>
+          <div className="app-breadcrumb care-shell__breadcrumb"><span>SmartCare</span><ChevronRight size={14} /><strong>{activeSection}</strong></div>
+          <div className="app-topbar-actions care-shell__topbar-actions">
+            {userName && <span className="app-user-name care-shell__user-name" title={userName}>{userName}</span>}
+            <span className="app-user-avatar care-shell__avatar" aria-label={`${userName || roleLabel} account`}><UserRound size={18} /></span>
           </div>
         </header>
-        <section className="app-content">{children}</section>
+        <section className="app-content care-shell__content" id="care-shell-content" tabIndex="-1">{children}</section>
       </div>
     </main>
   )

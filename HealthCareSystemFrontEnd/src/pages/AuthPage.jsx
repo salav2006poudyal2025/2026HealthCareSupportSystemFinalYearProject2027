@@ -101,8 +101,8 @@ export default function AuthPage({ role }) {
   }
 
   return (
-    <main className="auth-page min-h-screen">
-      <aside className={`auth-aside auth-${role.tone}`}>
+    <main className="auth-page min-h-screen care-auth">
+      <aside className={`auth-aside care-auth__aside auth-${role.tone}`}>
         <div className="auth-aside-art auth-art-one" />
         <div className="auth-aside-art auth-art-two" />
         <div className="auth-aside-content">
@@ -120,7 +120,7 @@ export default function AuthPage({ role }) {
           <div className="auth-aside-footer"><Icon name="lock" size={15} /> Your privacy is at the heart of everything.</div>
         </div>
       </aside>
-      <section className="auth-main">
+      <section className="auth-main care-auth__main">
         <a className="auth-back" href="/"><Icon name="arrowLeft" size={17} /> Back to home</a>
         <div className="auth-form-wrap">
           <div className="auth-form-heading">
