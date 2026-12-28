@@ -1104,13 +1104,14 @@
 
 .admin-dialog-backdrop {
   position: fixed;
-  z-index: 1000;
+  z-index: 10000;
   inset: 0;
   display: grid;
   place-items: center;
   overflow-y: auto;
   padding: 20px;
   background: rgba(15, 23, 42, .58);
+  backdrop-filter: blur(3px);
 }
 
 .admin-dialog {
@@ -1162,6 +1163,29 @@
 .admin-dialog-form {
   grid-template-columns: repeat(2, minmax(0, 1fr));
   padding: 22px;
+}
+
+.admin-department-form {
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0;
+  padding: 0;
+}
+
+.admin-department-fields {
+  display: grid;
+  gap: 18px;
+  padding: 22px;
+}
+
+.admin-department-form textarea {
+  min-height: 110px;
+  resize: vertical;
+}
+
+.admin-department-actions {
+  justify-content: flex-end;
+  padding: 16px 22px 22px;
+  border-top: 1px solid #e2e8f0;
 }
 
 .admin-dialog-description {
@@ -1288,9 +1312,13 @@
 
 .admin-record-toolbar {
   display: grid;
-  grid-template-columns: minmax(220px, 1.5fr) repeat(2, minmax(160px, 1fr)) auto;
+  grid-template-columns: minmax(0, 1fr);
   align-items: end;
   gap: 14px;
+}
+
+.admin-record-toolbar.has-filters {
+  grid-template-columns: minmax(0, 2fr) minmax(180px, .9fr);
 }
 
 .admin-record-toolbar label {
@@ -1312,6 +1340,10 @@
   color: #18343e;
   font: inherit;
   font-weight: 450;
+}
+
+.admin-record-toolbar label {
+  min-width: 0;
 }
 
 .admin-record-toolbar input:focus,
@@ -1558,6 +1590,13 @@
   .admin-dialog-form {
     grid-template-columns: 1fr;
   }
+  .admin-dialog-actions.admin-department-actions {
+    display: flex;
+    flex-direction: row;
+  }
+  .admin-dialog-actions.admin-department-actions .button {
+    width: auto;
+  }
   .admin-dialog-actions {
     display: grid;
     grid-template-columns: 1fr;
@@ -1766,7 +1805,8 @@
   to { opacity: 1; transform: translateY(0); }
 }
 
-.page-header { align-items: end; gap: 24px; margin-bottom: 32px; }
+.admin-page-header { align-items: flex-start; }
+.admin-page-header .page-header-actions { align-self: flex-start; padding-top: 20px; }
 .page-header-eyebrow { margin-bottom: 8px; color: var(--sc-teal); font-size: 12px; letter-spacing: 1.6px; }
 
 .page-header h1,
@@ -1781,6 +1821,14 @@
 }
 
 .page-header p { max-width: 64ch; margin: 8px 0 0; color: var(--sc-muted); font-size: clamp(15px, 1.2vw, 18px); }
+
+.admin-header-add {
+  min-height: 42px;
+  flex-shrink: 0;
+  padding-inline: 16px;
+  border-radius: 10px;
+  white-space: nowrap;
+}
 
 /* Glass edges stay subtle so the content surface remains readable. */
 .portal-card,
@@ -1944,10 +1992,17 @@
   .care-shell__user-name { max-width: 120px; }
   .care-shell__content { width: calc(100% - 32px); padding: 32px 0 48px; }
   .page-header { align-items: flex-start; flex-direction: column; gap: 16px; }
+  .admin-page-header .page-header-actions, .admin-header-add { width: 100%; }
   .dashboard-welcome { align-items: flex-start; flex-direction: column; gap: 16px; }
   .notification-heading { align-items: flex-start; flex-direction: column; }
   .notification-actions { width: 100%; }
   .notification-actions .button { flex: 1; }
+}
+
+@media (max-width: 760px) {
+  .admin-record-toolbar.has-filters {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }
 
 :root .patient-profile-read-grid > div { border-color: #e3ece8; background: #f8fafc; }

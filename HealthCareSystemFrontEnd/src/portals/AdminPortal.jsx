@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
+import { Plus } from 'lucide-react'
 import api from '../api'
 import NotificationCenter from './NotificationCenter'
 import { signOut, usePortalGuard } from './portalUtils'
@@ -68,12 +69,14 @@ function PasswordResetForm({ account, busy, onSubmit, onCancel }) {
 
 function DepartmentForm({ department, busy, onSubmit, onCancel }) {
   return (
-    <form className="portal-form admin-dialog-form" onSubmit={onSubmit}>
-      <label>Department name<input name="name" defaultValue={department?.name || ''} minLength="2" maxLength="100" required /></label>
-      <label>Description<textarea name="description" defaultValue={department?.description || ''} maxLength="500" /></label>
-      <div className="admin-dialog-actions">
-        <button className="button button-primary" disabled={busy} type="submit">{busy ? 'Saving…' : 'Save department'}</button>
+    <form className="portal-form admin-dialog-form admin-department-form" onSubmit={onSubmit}>
+      <div className="admin-department-fields">
+        <label>Department name<input name="name" defaultValue={department?.name || ''} minLength="2" maxLength="100" required /></label>
+        <label>Description<textarea name="description" rows={4} defaultValue={department?.description || ''} maxLength="500" /></label>
+      </div>
+      <div className="admin-dialog-actions admin-department-actions">
         <button className="button button-outline" disabled={busy} onClick={onCancel} type="button">Cancel</button>
+        <button className="button button-primary" disabled={busy} type="submit">{busy ? 'Saving…' : 'Save department'}</button>
       </div>
     </form>
   )
@@ -306,7 +309,21 @@ export default function AdminPortal() {
       onSectionChange={changeSection}
       onSignOut={() => signOut('/admin/sign-in')}
     >
-      <PageHeader eyebrow="ADMINISTRATION" title={section} description="Hospital accounts, departments, and emergency services." />
+      <PageHeader
+        className="admin-page-header"
+        eyebrow="ADMINISTRATION"
+        title={section}
+        description="Hospital accounts, departments, and emergency services."
+        actions={section === 'Doctors' ? (
+          <button className="button button-primary admin-header-add" disabled={loading} onClick={() => setDoctorDialog({ doctor: null })} type="button"><Plus size={16} aria-hidden="true" />Add doctor</button>
+        ) : section === 'Patients' ? (
+          <button className="button button-primary admin-header-add" disabled={loading} onClick={() => setPatientDialog(true)} type="button"><Plus size={16} aria-hidden="true" />Add patient</button>
+        ) : section === 'Departments' ? (
+          <button className="button button-primary admin-header-add" disabled={loading} onClick={() => setDepartmentDialog({ department: null })} type="button"><Plus size={16} aria-hidden="true" />Add department</button>
+        ) : section === 'Emergency contacts' ? (
+          <button className="button button-primary admin-header-add" disabled={loading} onClick={() => setContactDialog({ contact: null })} type="button"><Plus size={16} aria-hidden="true" />Add contact</button>
+        ) : null}
+      />
           {error && <p className="portal-error" role="alert">{error}</p>}
           {notice && <p className="portal-notice" role="status">{notice}</p>}
           <NotificationCenter signInPath="/admin/sign-in" />
@@ -358,7 +375,6 @@ export default function AdminPortal() {
                 onSortChange={(key, direction) => { setSortKey(key); setSortDirection(direction); setPage(1) }}
                 page={page}
                 onPageChange={setPage}
-                addAction={<button className="button button-primary" disabled={loading} onClick={() => setDoctorDialog({ doctor: null })} type="button">Add doctor</button>}
                 renderActions={(doctor) => (
                   <>
                     <button className="button button-soft" disabled={busy} onClick={() => setDoctorDialog({ doctor })} type="button">Edit</button>
@@ -392,7 +408,6 @@ export default function AdminPortal() {
                 onSortChange={(key, direction) => { setSortKey(key); setSortDirection(direction); setPage(1) }}
                 page={page}
                 onPageChange={setPage}
-                addAction={<button className="button button-primary" disabled={loading} onClick={() => setPatientDialog(true)} type="button">Add patient</button>}
                 renderActions={(patient) => (
                   <>
                     {patient.active && <button className="button button-soft" disabled={busy} onClick={() => setPasswordResetDialog({ id: patient.id, name: patient.name })} type="button">Reset Password</button>}
@@ -448,7 +463,6 @@ export default function AdminPortal() {
               onSortChange={(key, direction) => { setSortKey(key); setSortDirection(direction); setPage(1) }}
               page={page}
               onPageChange={setPage}
-              addAction={<button className="button button-primary" disabled={loading} onClick={() => setDepartmentDialog({ department: null })} type="button">Add department</button>}
               renderActions={(department) => {
                 const assignedDoctors = doctors.filter((doctor) => doctorIsInDepartment(doctor, department, departments))
                 const activeDoctors = assignedDoctors.filter((doctor) => doctor.active)
@@ -501,7 +515,6 @@ export default function AdminPortal() {
               onSortChange={(key, direction) => { setSortKey(key); setSortDirection(direction); setPage(1) }}
               page={page}
               onPageChange={setPage}
-              addAction={<button className="button button-primary" disabled={loading} onClick={() => setContactDialog({ contact: null })} type="button">Add contact</button>}
               renderActions={(contact) => (
                 <>
                   <button className="button button-soft" disabled={busy} onClick={() => setContactDialog({ contact })} type="button">Edit</button>

@@ -15,7 +15,6 @@ export default function AdminRecordList({
   onSortChange,
   page,
   onPageChange,
-  addAction,
   renderActions,
   loading,
   emptyTitle,
@@ -53,12 +52,11 @@ export default function AdminRecordList({
 
   return (
     <section className="admin-record-section">
-      <div className="portal-card admin-record-toolbar">
+      <div className={`portal-card admin-record-toolbar${filters ? ' has-filters' : ''}`}>
         <label>{searchLabel}
           <input type="search" value={search} onChange={(event) => onSearchChange(event.target.value)} />
         </label>
         {filters}
-        {addAction}
       </div>
       {loading ? (
         <p className="portal-loading" role="status">Loading records…</p>

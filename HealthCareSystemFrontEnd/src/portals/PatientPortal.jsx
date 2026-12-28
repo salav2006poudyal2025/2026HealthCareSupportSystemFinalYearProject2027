@@ -700,7 +700,6 @@ export default function PatientPortal() {
                   {update.resultSummary && <p><strong>Result summary:</strong> {update.resultSummary}</p>}
                   {update.prescription && <p><strong>Text prescription:</strong> {update.prescription}</p>}
                   <div className="portal-actions">
-                    <button className="button button-soft" onClick={() => setUpdateState(update.id, { bookmarked: !update.bookmarked })} type="button">{update.bookmarked ? 'Remove bookmark' : 'Bookmark'}</button>
                     <button className="button button-outline" onClick={() => setUpdateState(update.id, { hidden: true })} type="button">Hide from my view</button>
                   </div>
                 </article>

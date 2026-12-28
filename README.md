@@ -1,332 +1,89 @@
-# Healthcare System
+# SmartCare Healthcare System
 
-> Visible application name: **SmartCare**. “Healthcare System” remains the academic project topic.
+SmartCare is a final-year project that helps a hospital team and its patients manage common care tasks in one place. The project folder is named Healthcare System.
 
-## Project overview
+This guide explains the project and shows how to start it on a local computer. Setup requires Node.js, npm, and a MongoDB database.
 
-Healthcare System is a final-year project for coordinating patient, doctor, and
-hospital-administrator workflows. The React frontend communicates with an
-Express API. The API uses MongoDB through Mongoose, JWT bearer sessions, and
-optional integrations for AI triage, private document storage, maps, and live
-notifications.
+## What SmartCare does
 
-The application is a working prototype, not a production-ready clinical
-system. AI output is informational and not a diagnosis or prescription.
-Configure and review privacy, security, accessibility, and clinical safeguards
-before using real patient data.
+The system has three account types. A hospital Administrator creates and manages the accounts.
 
-## Architecture and source tree
+- **Administrator** manages Doctor and Patient accounts, departments, and emergency contacts.
+- **Doctor** reviews information patients have shared with them, responds to appointment requests, and sends clinical updates.
+- **Patient** manages a profile, requests appointments, uploads records, chooses what to share, reads clinical updates, and finds emergency support.
 
-```text
-.
-├── README.md                         # Shared overview, setup, status
-├── FrontEndREADME.md                 # Frontend report and file inventory
-├── BackEndREADME.md                  # Backend report, endpoints, and models
-├── .gitignore                        # Shared environment/build exclusions
-├── HealthCareSystemFrontEnd/
-│   ├── .env.example
-│   ├── .gitignore
-│   ├── package.json / package-lock.json
-│   ├── eslint.config.js
-│   ├── index.html
-│   ├── vite.config.js
-│   ├── public/
-│   └── src/
-│       ├── App.jsx / App.css
-│       ├── api.js / index.css / main.jsx
-│       ├── assets/
-│       ├── components/               # Shared brand and icon UI
-│       ├── data/                     # Shared role definitions
-│       ├── pages/                    # Landing and authentication views
-│       └── portals/                 # Role-specific and shared-record views
-└── HealthCareSystemBackEnd/
-    ├── .env.example / .gitignore
-    ├── package.json / package-lock.json
-    ├── server.js
-    ├── middleware/
-    ├── models/
-    ├── routes/
-    ├── scripts/
-    ├── services/
-    └── node_modules/                 # Tracked vendor files in this checkout
-```
+The public website also includes general symptom guidance and a secure page for opening a shared record link.
 
-The frontend's `App.jsx` selects a landing, sign-in, shared-record, or role
-portal view from the current pathname. Its `api.js` client sends requests to
-the backend's `/api` routes and attaches the browser session token. The backend
-checks identity, account status, role, hospital scope, and record permissions
-before accessing MongoDB or external storage. Socket.IO uses the same JWT
-session for per-user notifications.
+Some features need extra services. Private medical file storage needs Cloudinary. AI symptom guidance needs a Groq API key. Nearby place search uses OpenStreetMap services and an internet connection.
 
-The code is already grouped by responsibility: backend routes, middleware,
-services, and Mongoose models are separate; frontend roles are separate portal
-components. The landing and authentication pages, shared UI, role data, and
-route selection are now separate frontend modules. The role portal components
-still contain substantial view/interaction logic; a deeper component split
-should be incremental and backed by focused behavior tests. Existing browser
-URLs and API paths were preserved.
+## Before you start
 
-> **Repository hygiene:** backend `node_modules` files are tracked despite
-> being excluded by `.gitignore`. They are dependency vendor files, not
-> project-owned source or documentation, and are intentionally not included
-> in the source inventory or removed here. Consider untracking them in a
-> separately reviewed change; `package-lock.json` is the reproducible
-> dependency record. The three project-owned reports listed above are the
-> complete project documentation set; third-party package documentation under
-> the tracked vendor directory is preserved.
+Install Node.js. npm comes with Node.js. You also need a MongoDB database that supports transactions. MongoDB Atlas is one option.
 
-## Features at a glance
+The project has two parts that run separately. The frontend is the website. The backend is the service that checks accounts and saves information.
 
-- Role-specific Admin, Doctor, and Patient portals.
-- Admin-managed hospital users, Doctors, Departments, and emergency contacts.
-- Patient profiles, profile-access grants/revocations, appointment requests,
-  clinical updates, notifications, and emergency location search.
-- Optional Groq-backed symptom triage.
-- Medical document upload, patient-controlled Doctor sharing, archive/revoke,
-  and external expiring links. Private file operations require Cloudinary
-  configuration; otherwise the API returns `503`.
-- JWT authentication, role checks, password hashing, rate limits, audit events,
-  private document access checks, and authenticated Socket.IO notifications.
-- Active, hospital-matched Patient profile permissions determine the authorized
-  Patient list available to Doctors for clinical updates.
-- Browser geolocation, Nominatim place search, Overpass nearby-facility search,
-  and an OpenStreetMap Leaflet map support the Patient Emergency experience.
-- The frontend uses React Router, Vite, Tailwind CSS, Lucide icons, Axios,
-  Leaflet/React Leaflet, reusable page-shell components, and a responsive
-  SmartCare healthcare design system.
-- The public, authentication, Patient, Doctor, Admin, notification, and shared-
-  record interfaces use a common navy/blue/teal visual system with accessible
-  focus states, status labels, mobile drawers, and emergency-priority actions.
+## Start the project
 
-See [FrontEndREADME.md](./FrontEndREADME.md) for the UI and client details and
-[BackEndREADME.md](./BackEndREADME.md) for API routes, data models, and server
-configuration.
+Use two PowerShell windows. Keep both open while using the local website.
 
-## Requirements
+### 1. Prepare and start the backend
 
-- Node.js compatible with the locked Vite and backend dependencies, plus npm.
-- MongoDB configured by `MONGODB_URI`. The backend uses MongoDB transactions
-  for some administrative operations; use a replica-set deployment (MongoDB
-  Atlas supports this), not a standalone server without transaction support.
-- Optional: Groq API credentials for AI triage and Cloudinary credentials for
-  private document storage and delivery.
+In the first window, run these commands from the project folder:
 
-## Local setup
+    Set-Location .\HealthCareSystemBackEnd
+    npm ci
+    Copy-Item .env.example .env
 
-Open two PowerShell terminals from the repository root.
+If .env already exists, keep it and edit it instead of copying over it.
 
-### 1. Configure the backend
+Open HealthCareSystemBackEnd\.env and fill in these required settings:
 
-```powershell
-Set-Location .\HealthCareSystemBackEnd
-npm ci
-if (-not (Test-Path .env)) { Copy-Item .env.example .env }
-```
+- MONGODB_URI — the connection address from your MongoDB provider.
+- JWT_SECRET — a long, random secret used to protect signed-in sessions.
+- ADMIN_EMAIL — the email address for the first Administrator.
+- ADMIN_INITIAL_PASSWORD — the temporary password for that account.
 
-Edit `HealthCareSystemBackEnd\.env` with a MongoDB connection string, a strong
-random `JWT_SECRET`, `ADMIN_EMAIL`, and a temporary `ADMIN_INITIAL_PASSWORD`.
-Do not commit `.env` or paste its secrets into reports. `PORT` defaults to
-`5000`; `FRONTEND_URL` defaults to `http://localhost:5173`.
+Keep .env private. Do not post it online or include it in reports. The example file contains placeholders, not working credentials.
 
-Start the API:
+Start the backend:
 
-```powershell
-npm run dev
-```
+    npm run dev
 
-`npm start` runs the same server without nodemon. On first startup, the server
-connects to MongoDB, creates the default hospital if needed, and creates the
-configured Admin account only if it does not already exist. Existing Admin
-passwords are not replaced at startup.
+When it first connects successfully, the backend creates the default hospital and the Administrator account if they do not already exist. The Administrator must change the temporary password after signing in.
 
-### 2. Configure and start the frontend
+### 2. Prepare and start the website
 
-In the second terminal:
+In the second window, run:
 
-```powershell
-Set-Location .\HealthCareSystemFrontEnd
-npm ci
-if (-not (Test-Path .env)) { Copy-Item .env.example .env }
-npm run dev
-```
+    Set-Location .\HealthCareSystemFrontEnd
+    npm ci
+    Copy-Item .env.example .env
+    npm run dev
 
-The default frontend API URL is `http://localhost:5000/api`. Set
-`VITE_API_URL` in `HealthCareSystemFrontEnd\.env` when the API is hosted
-elsewhere. Open the Vite URL printed by the development server (normally
-`http://localhost:5173`).
+If .env already exists, keep it and edit it instead of copying over it. The website normally connects to the backend at http://localhost:5000/api, so the default setting is suitable for local use.
 
-### 3. Verify the services
+Open the website address shown in the terminal. It is usually http://localhost:5173.
 
-- Open `http://localhost:5000/api/health`; a ready backend reports
-  `"database":"connected"`.
-- Use the configured Admin credentials to sign in at `/admin/sign-in` and
-  change the temporary password when prompted.
-- Check the frontend with `npm run lint` and `npm run build` from its directory.
-- Backend syntax can be checked with
-  the following command from `HealthCareSystemBackEnd` (it excludes vendor
-  files):
+### 3. Check the connection and sign in
 
-  ```powershell
-  Get-ChildItem -Recurse -Filter *.js |
-    Where-Object { $_.FullName -notmatch '\\node_modules\\' } |
-    ForEach-Object {
-      node --check $_.FullName
-      if ($LASTEXITCODE -ne 0) { throw "Syntax check failed: $($_.FullName)" }
-    }
-  ```
+Visit http://localhost:5000/api/health. A working connection reports that the database is connected.
 
-## Configuration reference
+Then open the website and choose Administrator sign-in. Use the email and temporary password you entered in the backend .env file. Add Doctor and Patient accounts in the Administrator portal.
 
-| Variable | Service | Required | Purpose/default |
-|---|---|---:|---|
-| `MONGODB_URI` | Backend | Yes | MongoDB connection string |
-| `JWT_SECRET` | Backend | Yes | Secret used to sign and verify JWTs |
-| `ADMIN_EMAIL` | Backend | Yes | Email used to locate/create the initial Admin |
-| `ADMIN_INITIAL_PASSWORD` | Backend | Yes | Password used only when creating a new Admin |
-| `PORT` | Backend | No | API port; defaults to `5000` |
-| `NODE_ENV` | Backend | No | Runtime environment label |
-| `JWT_EXPIRES_IN` | Backend | No | Session lifetime; defaults to `7d` |
-| `FRONTEND_URL` | Backend | No | Allowed CORS/Socket.IO origin and share-link origin; defaults to `http://localhost:5173` |
-| `GROQ_API_KEY` | Backend | No | Enables the AI triage integration |
-| `CLOUDINARY_CLOUD_NAME` | Backend | No | Enables private document storage |
-| `CLOUDINARY_API_KEY` | Backend | No | Enables private document storage |
-| `CLOUDINARY_API_SECRET` | Backend | No | Enables private document storage |
-| `ADMIN_RECOVERY_PASSWORD` | Backend | Recovery only | New password for the explicit recovery command |
-| `ADMIN_RECOVERY_CONFIRM` | Backend | Recovery only | Must equal the confirmation phrase documented in the recovery script |
-| `VITE_API_URL` | Frontend | No | Axios and Socket.IO API origin; defaults to `http://localhost:5000/api` |
+## If something does not work
 
-Frontend variables are embedded at build time by Vite. Never put server
-credentials in a `VITE_*` variable.
+- **The website cannot reach the server.** Make sure both terminals are still running. Check that VITE_API_URL ends with /api.
+- **The server cannot start.** Check the MongoDB address and required backend settings in .env.
+- **The browser reports a blocked connection.** Make sure FRONTEND_URL matches the website address, including the scheme and port.
+- **Medical records cannot be uploaded or downloaded.** Add all three Cloudinary settings to the backend .env.
+- **AI guidance is unavailable.** Add GROQ_API_KEY to the backend .env. This feature is optional.
+- **Account or department changes fail.** Check that the MongoDB service supports transactions.
 
-## Progress report
+## Use and privacy
 
-### Implemented in source
+SmartCare is an academic prototype. It has not been approved for real clinical care or real patient records. Symptom guidance is informational and does not diagnose or prescribe. If Groq is enabled, symptom details and selected profile information may be sent to Groq for guidance. Review privacy and security requirements before connecting real data.
 
-- Role-aware login, Admin-issued Doctor usernames, protected portals,
-  first-login password change, active account checks, and Admin-created
-  Doctor/Patient accounts. Admin password resets invalidate active sessions.
-- Admin management for Doctors, Patients, Departments, and hospital emergency
-  contacts.
-- Patient profiles (including saved symptoms, allergies, and medications),
-  separately controlled profile/document permissions,
-  appointment requests, clinical updates, notifications, and emergency
-  lookup.
-- Doctor appointment responses, authorized Patient profile views, and clinical
-  updates with separate note, result-summary, and text-prescription fields.
-- Real Cloudinary authentication, synthetic PDF/PNG private upload, Patient
-  download, Doctor sharing/revocation, external link access/revocation, and
-  archive cleanup have been executed against the configured Cloudinary and
-  MongoDB services.
-- Backend rate limiting, request validation, audit records, security headers,
-  and authenticated Socket.IO notification delivery.
+## More detail
 
-### Validation and remaining work
-
-- **Verified in this change:** backend `npm test` passes 16 tests, including
-  emergency escalation, Doctor username login, Admin password reset scope,
-  stale-session rejection, migration idempotency, and cross-hospital profile
-  denial. Frontend tests, lint, and production build pass. Live synthetic tests
-  cover profile, appointments, clinical updates, emergency contacts, PDF/PNG
-  storage, sharing/expiry, session reset, and audit records.
-- **Previously reported synthetic checks (not rerun here):** schema-valid
-  symptom triage; appointment request/response and notification flow; generic
-  coordinate facility lookup; Doctor lifecycle and role denial; profile access
-  grant/revoke; clinical update visibility and denial after revocation;
-  Patient/profile creation and activation; Department rename, uniqueness,
-  assigned-Doctor guard and reactivation; emergency-contact primary and
-  deactivation rules. Prior browser checks covered form validation,
-  authorization, reload persistence, and Admin Department/Doctor lifecycle.
-- These checks do not replace a complete database-backed end-to-end suite for
-  every role workflow.
-- The previous report also noted a transient Atlas TLS handshake failure in a
-  fresh process. Its cause was not established; investigate if it recurs and
-  do not disable TLS verification as a workaround.
-- Cloudinary live integration is verified with synthetic accounts and files;
-  continue to use synthetic test data and do not upload real medical records.
-- Synthetic live checks cover Patient profile persistence, appointment decline,
-  clinical updates, contact lookup, private files, and password reset. Browser
-  acceptance and appointment acceptance-path tests remain outstanding.
-- Configure Groq only after deciding whether symptom/profile data may be sent
-  to that external provider; complete privacy and failure-path testing.
-- Complete broad browser acceptance, accessibility, authorization, privacy,
-  and security testing before any production use.
-- Consider splitting the large role views into smaller feature components,
-  expanding automated backend coverage, and reviewing the tracked backend
-  `node_modules` files.
-- Because backend `node_modules` is currently tracked, review `git status`
-  after reinstalling backend dependencies; a separate change should untrack
-  the vendor tree before relying on clean installs.
-
-## Troubleshooting and safety notes
-
-- API connection failures: check that the backend is running and that
-  `VITE_API_URL` includes `/api`.
-- CORS/socket failures: ensure backend `FRONTEND_URL` exactly matches the
-  browser origin, including scheme and port.
-- Database startup failures: verify `MONGODB_URI`, network access, and that the
-  MongoDB deployment supports transactions. Do not disable TLS verification
-  to work around connection errors.
-- Document endpoints return `503` until all three Cloudinary values are
-  configured.
-- AI triage returns `503` when `GROQ_API_KEY` is absent.
-- Login is limited to 10 attempts per 15 minutes. Avoid retry loops while
-  rate-limited.
-- Browser tokens are held in `sessionStorage`, not an HttpOnly cookie. Review
-  this session design before production deployment.
-- OpenStreetMap services are third-party dependencies for nearby facility
-  search and geocoding; their availability and use policies apply.
-
-## Requirements and verification matrix
-
-| Feature | Frontend | Backend | Testing status | Remaining work |
-|---|---|---|---|---|
-| Admin-created Doctor and Patient accounts | `VERIFIED COMPLETE` | `VERIFIED COMPLETE` | `PARTIAL` | Synthetic accounts and reset flow passed; full create/edit/remove lifecycle is not covered |
-| Role login, Doctor username, Admin password reset | `IMPLEMENTED` | `IMPLEMENTED` | `PARTIAL` | API reset, stale-session rejection, and forced password change passed; browser flow remains |
-| Patient profile, symptoms, allergies, medications | `IMPLEMENTED` | `IMPLEMENTED` | `VERIFIED COMPLETE` | Synthetic live persistence and authorized profile access passed |
-| Groq symptom triage | `IMPLEMENTED` | `IMPLEMENTED` | `PARTIAL` | One synthetic live request returned valid category/steps; full response safety review and clinician review remain |
-| Four triage categories and fixed emergency escalation | `IMPLEMENTED` | `VERIFIED COMPLETE` | `PARTIAL` | Fixed red-flag path and one live non-emergency result passed; every warning phrase/provider failure combination remains untested |
-| Medical PDF/image upload | `VERIFIED COMPLETE` | `VERIFIED COMPLETE` | `VERIFIED COMPLETE` | Live synthetic PDF/PNG workflow passed |
-| Document viewing, sharing, revocation | `VERIFIED COMPLETE` | `VERIFIED COMPLETE` | `VERIFIED COMPLETE` | Live authorized and revoked access checks passed |
-| External expiring secure links | `VERIFIED COMPLETE` | `VERIFIED COMPLETE` | `VERIFIED COMPLETE` | Synthetic verification, file download, revocation, and expiry rejection passed |
-| Appointment requests | `VERIFIED COMPLETE` | `VERIFIED COMPLETE` | `PARTIAL` | Request, date/day validation, and decline passed; acceptance/browser status flow remains |
-| Doctor accept/decline with guidance | `VERIFIED COMPLETE` | `VERIFIED COMPLETE` | `PARTIAL` | Decline reason and re-request date passed; acceptance and optional guidance remain untested |
-| Clinical updates, bookmark, hide | `VERIFIED COMPLETE` | `VERIFIED COMPLETE` | `PARTIAL` | Structured update and hide passed; bookmark behavior remains untested live |
-| Profile/document permission revocation | `VERIFIED COMPLETE` | `VERIFIED COMPLETE` | `VERIFIED COMPLETE` | Revoked profile/document access and unshared file denial passed |
-| Doctor, Patient, Department management and password reset | `IMPLEMENTED` | `IMPLEMENTED` | `PARTIAL` | Doctor/Department edits and reset passed; complete account lifecycle and browser flow remain |
-| Emergency contacts and Emergency page | `VERIFIED COMPLETE` | `VERIFIED COMPLETE` | `PARTIAL` | Emergency contact CRUD and SOS number lookup passed; browser map and location-denied flow remain |
-| Nearby pharmacy/hospital lookup | `VERIFIED COMPLETE` | `VERIFIED COMPLETE` | `PARTIAL` | Live OpenStreetMap request passed; non-empty results and browser rendering were not asserted |
-| Manual location fallback | `VERIFIED COMPLETE` | `VERIFIED COMPLETE` | `IMPLEMENTED BUT UNVERIFIED` | Browser location-denied flow not exercised |
-| Socket.IO notifications | `VERIFIED COMPLETE` | `VERIFIED COMPLETE` | `PARTIAL` | Appointment notifications passed through API workflow; live socket delivery/reconnect not tested |
-| Audit events | `IMPLEMENTED` | `VERIFIED COMPLETE` | `VERIFIED COMPLETE` | Synthetic view/share/revoke/hide audit rows verified |
-| Migration and production HTTPS guard | `IMPLEMENTED` | `IMPLEMENTED` | `PARTIAL` | Migration and HTTPS logic syntax/unit reviewed; migration not applied and proxy deployment not tested |
-
-Status meanings: `VERIFIED COMPLETE` means the named behavior passed the stated
-test; `IMPLEMENTED` means code is present; `PARTIAL` means only some layers or
-failure paths were tested; `BLOCKED` means credentials or external access are
-required.
-
-## Verification commands
-
-```powershell
-Set-Location .\HealthCareSystemBackEnd
-npm test
-npm run migrate
-npm audit
-npm audit --omit=dev
-
-Set-Location ..\HealthCareSystemFrontEnd
-npm test
-npm run lint
-npm run build
-```
-
-With the backend running and configured services available, run the isolated
-synthetic live document workflow:
-
-```powershell
-Set-Location .\HealthCareSystemBackEnd
-npm run cloudinary:live
-```
-
-The migration runner applies idempotent, additive schema changes to the
-configured MongoDB database. Review the target `MONGODB_URI` before running it.
+- [Frontend guide](./FrontEndREADME.md) explains the website and its setup.
+- [Backend guide](./BackEndREADME.md) explains the server, database settings, and backend commands.
