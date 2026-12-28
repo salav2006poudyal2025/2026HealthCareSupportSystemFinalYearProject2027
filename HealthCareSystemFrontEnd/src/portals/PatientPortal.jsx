@@ -506,10 +506,10 @@ export default function PatientPortal() {
                 <div>
                   <span className="patient-emergency-label">URGENT SUPPORT</span>
                   <h2>Need help now?</h2>
-                  <p>{emergency?.emergencyLabel || 'Call your hospital emergency contact or find nearby care.'}</p>
+                  <p>Immediate emergency assistance is available 24/7.</p>
                 </div>
                 <div className="patient-emergency-banner-actions">
-                  <EmergencyCallAction emergency={emergency} status={emergencyStatus} />
+                  <EmergencyCallAction emergency={emergency} status={emergencyStatus} variant="dashboard" />
                   <button className="button button-outline" type="button" onClick={() => setSection('Emergency')}>Nearby emergency support</button>
                 </div>
               </article>
@@ -519,11 +519,10 @@ export default function PatientPortal() {
                 <button type="button" onClick={() => setSection('Clinical Updates')}><strong>Clinical updates</strong><span>Review care team notes</span></button>
                 <button type="button" onClick={() => setSection('Emergency')}><strong>Emergency support</strong><span>Find urgent help nearby</span></button>
               </div>
-              <div className="portal-grid">
+              <div className="portal-grid patient-dashboard-stats">
                 <article className="portal-card"><h2>Appointments</h2><strong>{appointments.length}</strong><p>Requests and responses</p></article>
                 <article className="portal-card"><h2>Medical records</h2><strong>{documents.length}</strong><p>Your uploaded documents</p></article>
                 <article className="portal-card"><h2>Clinical updates</h2><strong>{updates.length}</strong><p>Notes shared by your care team</p></article>
-                <article className="portal-card"><h2>Emergency contact</h2><EmergencyCallAction emergency={emergency} status={emergencyStatus} /></article>
               </div>
             </>
           )}

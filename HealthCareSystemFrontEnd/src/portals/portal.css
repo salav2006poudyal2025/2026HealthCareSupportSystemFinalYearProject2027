@@ -1081,13 +1081,29 @@
 }
 
 .patient-emergency-banner-actions {
-  display: grid;
-  flex: 0 1 300px;
-  gap: 10px;
+  display: flex;
+  flex: 0 1 auto;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 12px;
 }
 
 .patient-emergency-banner-actions > .emergency-contact-action {
-  min-width: 250px;
+  min-width: 0;
+}
+
+.patient-emergency-banner-actions > .button,
+.patient-emergency-banner-actions .emergency-dashboard-call {
+  min-height: 44px;
+  padding-inline: 16px;
+}
+
+@media (max-width: 600px) {
+  .patient-emergency-banner { align-items: stretch; flex-direction: column; }
+  .patient-emergency-banner-actions { width: 100%; align-items: stretch; flex-direction: column; }
+  .patient-emergency-banner-actions > .emergency-contact-action,
+  .patient-emergency-banner-actions > .button { width: 100%; }
 }
 
 .triage-result {
@@ -1945,7 +1961,12 @@
 
 .portal-card p, .portal-empty, .portal-muted { color: var(--sc-muted); }
 .portal-grid, .admin-stat-grid { container-type: inline-size; gap: 16px; }
+.patient-dashboard-stats { grid-template-columns: minmax(0, 1fr); gap: 20px; }
 .portal-stack, .portal-list { gap: 16px; }
+
+@media (min-width: 768px) {
+  .patient-dashboard-stats { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
 
 .dashboard-welcome {
   position: relative;

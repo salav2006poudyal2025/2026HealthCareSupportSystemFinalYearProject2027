@@ -5,16 +5,25 @@ export default function EmergencyCallAction({ emergency, status, variant = 'comp
   const callHref = phoneNumberHref(emergency?.emergencyNumber)
   const callLabel = emergency?.emergencyLabel || 'hospital emergency'
   const isPageVariant = variant === 'page'
+  const isDashboardVariant = variant === 'dashboard'
 
   return (
     <div className={`emergency-contact-action${isPageVariant ? ' emergency-contact-banner' : ''}`}>
-      <div>
-        <span className="patient-emergency-label">HOSPITAL EMERGENCY CONTACT</span>
-        <h3>{emergency?.emergencyLabel || 'Emergency number'}</h3>
-      </div>
+      {!isDashboardVariant && (
+        <div>
+          <span className="patient-emergency-label">HOSPITAL EMERGENCY CONTACT</span>
+          <h3>{emergency?.emergencyLabel || 'Emergency number'}</h3>
+        </div>
+      )}
       {callHref ? (
-        <a className="button button-emergency emergency-call-link" href={callHref} aria-label={`Call ${callLabel}`}>
-          {isPageVariant ? (
+        <a
+          className={`button button-emergency emergency-call-link${isDashboardVariant ? ' emergency-dashboard-call' : ''}`}
+          href={callHref}
+          aria-label={`Call ${callLabel}${isDashboardVariant ? `, ${emergency.emergencyNumber}` : ''}`}
+        >
+          {isDashboardVariant ? (
+            <>Call {callLabel} · {emergency.emergencyNumber}</>
+          ) : isPageVariant ? (
             <>
               <PhoneCall size={20} aria-hidden="true" />
               <span><span>Call {emergency?.emergencyLabel || 'hospital emergency'}</span><strong>{emergency.emergencyNumber}</strong></span>
