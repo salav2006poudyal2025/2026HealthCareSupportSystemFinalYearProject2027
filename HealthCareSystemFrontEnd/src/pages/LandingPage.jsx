@@ -81,14 +81,14 @@ export default function LandingPage() {
         <div className="mx-auto flex h-[72px] max-w-7xl items-center justify-between px-5 sm:px-8">
           <Wordmark />
           <nav className="hidden items-center gap-8 text-sm font-medium text-[#345258] lg:flex" aria-label="Main navigation">
-            <Link className="transition hover:text-[#138d85]" to="/#how-it-works">How It Works</Link>
-            <Link className="transition hover:text-[#138d85]" to="/#triage-levels">Triage Levels</Link>
-            <Link className="transition hover:text-[#138d85]" to="/#features">Features</Link>
-            <Link className="transition hover:text-[#138d85]" to="/#portals">Portals</Link>
+            <a className="transition hover:text-[#138d85]" href="#how-it-works">How It Works</a>
+            <a className="transition hover:text-[#138d85]" href="#triage-levels">Triage Levels</a>
+            <a className="transition hover:text-[#138d85]" href="#features">Features</a>
+            <a className="transition hover:text-[#138d85]" href="#portals">Portals</a>
           </nav>
           <div className="flex items-center gap-2 sm:gap-3">
             <Link className="inline-flex size-10 items-center justify-center gap-2 rounded-xl border border-[#dfe7ef] text-sm font-semibold text-[#345258] transition hover:border-[#138d85] hover:text-[#138d85] sm:h-auto sm:w-auto sm:px-3 sm:py-2" to="/emergency" aria-label="Emergency"><PhoneCall size={16} /><span className="hidden sm:inline">Emergency</span></Link>
-            <Link className="inline-flex items-center gap-2 rounded-xl bg-[#138d85] px-4 py-2.5 text-sm font-semibold text-white shadow-[0_7px_18px_rgba(19,141,133,.15)] transition hover:bg-[#087c75]" to="/#portals" onClick={openPortals}>Sign In <ArrowRight size={16} /></Link>
+            <a className="inline-flex items-center gap-2 rounded-xl bg-[#138d85] px-4 py-2.5 text-sm font-semibold text-white shadow-[0_7px_18px_rgba(19,141,133,.15)] transition hover:bg-[#087c75]" href="#portals" onClick={openPortals}>Sign In <ArrowRight size={16} /></a>
           </div>
         </div>
       </header>
@@ -101,7 +101,7 @@ export default function LandingPage() {
             <h1 className="font-[Georgia] text-[42px] font-semibold leading-[1.08] tracking-[-.045em] text-[#18343e] sm:text-6xl lg:text-[68px]">Your health journey,<br className="hidden sm:block" /> safely <span className="text-[#138d85]">connected.</span></h1>
             <p className="mt-6 max-w-xl text-base leading-7 text-[#63787a] sm:text-lg sm:leading-8">Organize medical records, get non-diagnostic AI symptom guidance, manage appointments, and access emergency care in one private workspace.</p>
             <div className="mt-8 flex flex-col gap-3 sm:flex-row">
-              <Link className="inline-flex min-h-12 items-center justify-center gap-2 rounded-xl bg-[#138d85] px-5 py-3 font-semibold text-white shadow-[0_7px_18px_rgba(19,141,133,.15)] transition hover:bg-[#087c75]" to="/#portals" onClick={openPortals}>Access Your Portal <ArrowRight size={18} /></Link>
+              <a className="inline-flex min-h-12 items-center justify-center gap-2 rounded-xl bg-[#138d85] px-5 py-3 font-semibold text-white shadow-[0_7px_18px_rgba(19,141,133,.15)] transition hover:bg-[#087c75]" href="#portals" onClick={openPortals}>Access Your Portal <ArrowRight size={18} /></a>
               <Link className="inline-flex min-h-12 items-center justify-center gap-2 rounded-xl border border-[#dfe7ef] bg-white px-5 py-3 font-semibold text-[#18343e] transition hover:border-[#138d85] hover:text-[#138d85]" to="/emergency"><MapPin size={17} />Emergency Map &amp; SOS</Link>
             </div>
             <div className="mt-7 flex flex-wrap gap-x-6 gap-y-3 text-sm text-[#345258]">
@@ -173,7 +173,7 @@ export default function LandingPage() {
       <footer className="bg-[#163a40] text-white">
         <div className="mx-auto max-w-6xl px-6 py-12">
           <div className="rounded-2xl border border-white/10 bg-white/5 px-6 py-5"><div className="flex items-start gap-4"><span className="grid size-11 shrink-0 place-items-center rounded-xl bg-white/10 text-[#8de0d4]"><ShieldCheck size={22} /></span><div><h2 className="font-sans text-xl font-semibold">Medical &amp; Privacy Disclaimer</h2><p className="mt-2 max-w-3xl text-sm leading-6 text-[#d0e0df]">SmartCare provides action-oriented healthcare navigation only. It does not diagnose medical conditions, prescribe medication, or automatically analyze uploaded documents. In a life-threatening emergency, call your local emergency number immediately.</p></div></div></div>
-          <div className="mt-8 flex flex-col items-center justify-between gap-4 sm:flex-row"><Wordmark light /><nav className="flex flex-wrap justify-center gap-6 text-sm text-white/70" aria-label="Footer navigation"><Link className="transition-colors hover:text-teal-300" to="/">Home</Link><Link className="transition-colors hover:text-teal-300" to="/#how-it-works">How It Works</Link><Link className="transition-colors hover:text-teal-300" to="/#features">Features</Link><Link className="transition-colors hover:text-teal-300" to="/emergency">Emergency</Link><Link className="transition-colors hover:text-teal-300" to="/#portals">Sign In</Link></nav></div>
+          <div className="mt-8 flex flex-col items-center justify-between gap-4 sm:flex-row"><Wordmark light /><nav className="flex flex-wrap justify-center gap-6 text-sm text-white/70" aria-label="Footer navigation"><Link className="transition-colors hover:text-teal-300" to="/">Home</Link><a className="transition-colors hover:text-teal-300" href="#how-it-works">How It Works</a><a className="transition-colors hover:text-teal-300" href="#features">Features</a><Link className="transition-colors hover:text-teal-300" to="/emergency">Emergency</Link><a className="transition-colors hover:text-teal-300" href="#portals" onClick={openPortals}>Sign In</a></nav></div>
           <div className="mt-5 flex flex-col items-center gap-2 border-t border-white/10 pt-5 text-center text-xs text-white/70 sm:flex-row sm:justify-between sm:text-left sm:text-sm"><span>© {new Date().getFullYear()} SmartCare</span><span>Informational guidance does not replace professional medical advice.</span></div>
         </div>
       </footer>
