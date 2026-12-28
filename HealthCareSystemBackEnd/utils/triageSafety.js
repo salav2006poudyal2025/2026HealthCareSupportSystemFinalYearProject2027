@@ -4,4 +4,21 @@ function hasEmergencyWarningSigns(...values) {
   return emergencyWarningSigns.test(values.filter(Boolean).join(" "));
 }
 
-module.exports = { hasEmergencyWarningSigns };
+function createTriageUnavailableFallback() {
+  return {
+    recommendation: "DOCTOR_CONSULTATION",
+    explanation: "Automated triage is temporarily unavailable, so this is not a clinical assessment. Please contact a healthcare professional for guidance.",
+    nextSteps: [
+      "Contact your doctor or another healthcare professional promptly.",
+      "Seek immediate hospital care if symptoms are severe, sudden, or getting worse.",
+    ],
+    warningSigns: [
+      "Trouble breathing, chest pain, heavy bleeding, fainting, or stroke symptoms require emergency care.",
+    ],
+    followUpQuestions: [],
+    requiresUrgentCare: false,
+    fallback: true,
+  };
+}
+
+module.exports = { hasEmergencyWarningSigns, createTriageUnavailableFallback };

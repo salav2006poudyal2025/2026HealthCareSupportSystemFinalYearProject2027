@@ -4,7 +4,7 @@ const request = require("supertest");
 const { app } = require("../server");
 const { verifyFileSignature } = require("../middleware/upload");
 const { isValidPhoneNumber } = require("../utils/phoneNumber");
-const { hasEmergencyWarningSigns } = require("../utils/triageSafety");
+const { hasEmergencyWarningSigns, createTriageUnavailableFallback } = require("../utils/triageSafety");
 
 test("API root identifies the running service", async () => {
   const response = await request(app).get("/");
@@ -66,6 +66,14 @@ test("server-side triage rules catch every required emergency warning sign", () 
     assert.equal(hasEmergencyWarningSigns(symptoms), true, symptoms);
   }
   assert.equal(hasEmergencyWarningSigns("mild headache and a runny nose"), false);
+});
+
+test("triage provider failure fallback is structured and does not invent an assessment", () => {
+  const fallback = createTriageUnavailableFallback();
+  assert.equal(fallback.recommendation, "DOCTOR_CONSULTATION");
+  assert.match(fallback.explanation, /not a clinical assessment/i);
+  assert.equal(fallback.fallback, true);
+  assert.ok(fallback.nextSteps.some((step) => /immediate hospital care/i.test(step)));
 });
 
 test("Doctor can sign in with the username assigned by an Admin", async () => {
@@ -183,6 +191,92 @@ test("emergency triage is returned before AI configuration is required", async (
     PatientProfile.findOne = originalProfileFind;
     if (originalSecret === undefined) delete process.env.JWT_SECRET;
     else process.env.JWT_SECRET = originalSecret;
+  }
+});
+
+test("triage without Groq returns one safe fallback recommendation", async () => {
+  const User = require("../models/User");
+  const PatientProfile = require("../models/PatientProfile");
+  const originals = {
+    findById: User.findById,
+    profileFind: PatientProfile.findOne,
+    secret: process.env.JWT_SECRET,
+    groqKey: process.env.GROQ_API_KEY,
+  };
+  process.env.JWT_SECRET = "isolated-test-signing-secret";
+  delete process.env.GROQ_API_KEY;
+  User.findById = async () => ({
+    id: "patient-test-id",
+    role: "PATIENT",
+    active: true,
+    mustChangePassword: false,
+    hospitalId: "hospital-test-id",
+  });
+  PatientProfile.findOne = async () => null;
+  try {
+    const jwt = require("jsonwebtoken");
+    const token = jwt.sign({ role: "PATIENT" }, process.env.JWT_SECRET, { subject: "patient-test-id", expiresIn: "1m" });
+    const response = await request(app)
+      .post("/api/patient/triage")
+      .set("Authorization", `Bearer ${token}`)
+      .send({ symptoms: "A mild headache since this morning" });
+    assert.equal(response.status, 200);
+    assert.equal(response.body.recommendation, "DOCTOR_CONSULTATION");
+    assert.equal(response.body.fallback, true);
+    assert.match(response.body.explanation, /not a clinical assessment/i);
+    assert.equal(response.body.nextSteps.length > 0, true);
+  } finally {
+    User.findById = originals.findById;
+    PatientProfile.findOne = originals.profileFind;
+    if (originals.secret === undefined) delete process.env.JWT_SECRET;
+    else process.env.JWT_SECRET = originals.secret;
+    if (originals.groqKey === undefined) delete process.env.GROQ_API_KEY;
+    else process.env.GROQ_API_KEY = originals.groqKey;
+  }
+});
+
+test("triage connection failure returns the structured safe fallback", async () => {
+  const User = require("../models/User");
+  const PatientProfile = require("../models/PatientProfile");
+  const Groq = require("groq-sdk");
+  const probe = new Groq({ apiKey: "isolated-test-key" });
+  const completionPrototype = Object.getPrototypeOf(probe.chat.completions);
+  const originals = {
+    findById: User.findById,
+    profileFind: PatientProfile.findOne,
+    create: completionPrototype.create,
+    secret: process.env.JWT_SECRET,
+    groqKey: process.env.GROQ_API_KEY,
+  };
+  process.env.JWT_SECRET = "isolated-test-signing-secret";
+  process.env.GROQ_API_KEY = "isolated-test-key";
+  User.findById = async () => ({
+    id: "patient-test-id",
+    role: "PATIENT",
+    active: true,
+    mustChangePassword: false,
+    hospitalId: "hospital-test-id",
+  });
+  PatientProfile.findOne = async () => null;
+  completionPrototype.create = async () => { throw new Error("provider connection failed"); };
+  try {
+    const jwt = require("jsonwebtoken");
+    const token = jwt.sign({ role: "PATIENT" }, process.env.JWT_SECRET, { subject: "patient-test-id", expiresIn: "1m" });
+    const response = await request(app)
+      .post("/api/patient/triage")
+      .set("Authorization", `Bearer ${token}`)
+      .send({ symptoms: "A mild headache since this morning" });
+    assert.equal(response.status, 200);
+    assert.equal(response.body.recommendation, "DOCTOR_CONSULTATION");
+    assert.equal(response.body.fallback, true);
+  } finally {
+    User.findById = originals.findById;
+    PatientProfile.findOne = originals.profileFind;
+    completionPrototype.create = originals.create;
+    if (originals.secret === undefined) delete process.env.JWT_SECRET;
+    else process.env.JWT_SECRET = originals.secret;
+    if (originals.groqKey === undefined) delete process.env.GROQ_API_KEY;
+    else process.env.GROQ_API_KEY = originals.groqKey;
   }
 });
 
