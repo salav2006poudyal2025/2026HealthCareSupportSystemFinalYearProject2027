@@ -23,6 +23,7 @@ export default function DoctorPortal() {
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
   const [busy, setBusy] = useState(false)
+  const [clearingAppointmentId, setClearingAppointmentId] = useState('')
 
   const load = useCallback(async () => {
     try {
@@ -106,6 +107,23 @@ export default function DoctorPortal() {
       await load()
     } catch (requestError) {
       setError(messageFrom(requestError, 'Appointment response could not be saved.'))
+    }
+  }
+
+  async function clearAppointment(appointment) {
+    if (!['ACCEPTED', 'DECLINED'].includes(appointment.status)) return
+    if (!window.confirm('Clear this completed appointment from your list?')) return
+
+    setClearingAppointmentId(appointment.id)
+    setError('')
+    try {
+      await api.patch(`/doctor/appointments/${appointment.id}/clear`)
+      setAppointments((current) => current.filter((item) => item.id !== appointment.id))
+      setNotice('Appointment cleared from your list.')
+    } catch (requestError) {
+      setError(messageFrom(requestError, 'Appointment could not be cleared.'))
+    } finally {
+      setClearingAppointmentId('')
     }
   }
 
@@ -198,6 +216,13 @@ export default function DoctorPortal() {
                   )}
                   {appointment.responseNote && <p>{appointment.responseNote}</p>}
                   {appointment.requestAgainAfter && <p>Patient may request again after {new Date(appointment.requestAgainAfter).toLocaleDateString()}.</p>}
+                  {['ACCEPTED', 'DECLINED'].includes(appointment.status) && (
+                    <div className="portal-actions">
+                      <button className="button button-outline" disabled={Boolean(clearingAppointmentId)} onClick={() => clearAppointment(appointment)} type="button">
+                        {clearingAppointmentId === appointment.id ? 'Clearing…' : 'Clear'}
+                      </button>
+                    </div>
+                  )}
                 </form>
               )} />
               {!appointments.length && <p className="portal-empty">No appointment requests.</p>}

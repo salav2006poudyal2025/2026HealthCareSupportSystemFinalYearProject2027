@@ -17,6 +17,15 @@ router.get("/", async (req, res, next) => {
   }
 });
 
+router.delete("/", async (req, res, next) => {
+  try {
+    const result = await Notification.deleteMany({ userId: req.user.id });
+    return res.json({ deletedCount: result.deletedCount });
+  } catch (error) {
+    return next(error);
+  }
+});
+
 router.patch("/:id/read", async (req, res, next) => {
   try {
     if (!mongoose.isValidObjectId(req.params.id)) return res.status(404).json({ message: "Notification not found" });

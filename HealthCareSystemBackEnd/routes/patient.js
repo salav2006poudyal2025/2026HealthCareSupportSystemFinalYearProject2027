@@ -398,10 +398,41 @@ router.get("/appointments", async (req, res, next) => {
     const appointments = await Appointment.find({
       patientId: req.user.id,
       hospitalId: req.user.hospitalId,
+      clearedByPatientAt: null,
     })
       .populate("doctorId", "name department specialty")
       .sort({ submittedAt: -1 });
     return res.json(appointments);
+  } catch (error) {
+    return next(error);
+  }
+});
+
+router.patch("/appointments/:id/clear", async (req, res, next) => {
+  try {
+    if (!mongoose.isValidObjectId(req.params.id)) {
+      return res.status(404).json({ message: "Appointment not found" });
+    }
+    const appointment = await Appointment.findOneAndUpdate(
+      {
+        _id: req.params.id,
+        patientId: req.user.id,
+        hospitalId: req.user.hospitalId,
+        status: { $in: ["ACCEPTED", "DECLINED"] },
+        clearedByPatientAt: null,
+      },
+      { $set: { clearedByPatientAt: new Date() } },
+      { returnDocument: "after" }
+    );
+    if (!appointment) return res.status(404).json({ message: "Completed appointment not found" });
+    await auditAction({
+      actorId: req.user.id,
+      hospitalId: req.user.hospitalId,
+      action: "APPOINTMENT_CLEARED_FROM_PATIENT_LIST",
+      resourceType: "Appointment",
+      resourceId: appointment._id,
+    });
+    return res.status(204).send();
   } catch (error) {
     return next(error);
   }

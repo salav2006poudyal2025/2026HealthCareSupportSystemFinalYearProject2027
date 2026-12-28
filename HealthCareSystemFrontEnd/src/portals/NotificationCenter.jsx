@@ -12,6 +12,8 @@ export default function NotificationCenter({ signInPath, onNotification }) {
   const [error, setError] = useState('')
   const [liveError, setLiveError] = useState('')
   const [loading, setLoading] = useState(false)
+  const [clearing, setClearing] = useState(false)
+  const [notice, setNotice] = useState('')
 
   const load = useCallback(async () => {
     setLoading(true)
@@ -19,6 +21,7 @@ export default function NotificationCenter({ signInPath, onNotification }) {
       const { data } = await api.get('/notifications')
       setNotifications(data)
       setError('')
+      setNotice('')
     } catch (requestError) {
       if (requestError.response?.status === 401 || requestError.response?.status === 403) {
         signOut(signInPath)
@@ -59,6 +62,27 @@ export default function NotificationCenter({ signInPath, onNotification }) {
     }
   }
 
+  async function clearNotifications() {
+    if (!notifications.length || clearing || !window.confirm('Clear all notifications? This cannot be undone.')) return
+
+    setClearing(true)
+    try {
+      await api.delete('/notifications')
+      setNotifications([])
+      setError('')
+      setNotice('Notifications cleared.')
+    } catch (requestError) {
+      if (requestError.response?.status === 401 || requestError.response?.status === 403) {
+        signOut(signInPath)
+        return
+      }
+      setError(messageFrom(requestError))
+      setNotice('')
+    } finally {
+      setClearing(false)
+    }
+  }
+
   const unreadCount = notifications.filter((notification) => !notification.readAt).length
 
   return (
@@ -68,11 +92,17 @@ export default function NotificationCenter({ signInPath, onNotification }) {
           <h2>Notifications</h2>
           <span>{unreadCount} unread</span>
         </div>
-        <button className="button button-outline" disabled={loading} onClick={load} type="button">
-          {loading ? 'Refreshing…' : 'Refresh'}
-        </button>
+        <div className="notification-actions">
+          <button className="button button-outline" disabled={loading} onClick={load} type="button">
+            {loading ? 'Refreshing…' : 'Refresh'}
+          </button>
+          <button className="button button-outline" disabled={!notifications.length || loading || clearing} onClick={clearNotifications} type="button">
+            {clearing ? 'Clearing…' : 'Clear'}
+          </button>
+        </div>
       </div>
       {error && <p className="portal-error" role="alert">{error}</p>}
+      {notice && <p className="portal-notice" role="status">{notice}</p>}
       {liveError && <p className="portal-muted" role="status">{liveError}</p>}
       {!notifications.length && !loading && !error && <p className="portal-empty">No notifications yet.</p>}
       <ul className="notification-list">

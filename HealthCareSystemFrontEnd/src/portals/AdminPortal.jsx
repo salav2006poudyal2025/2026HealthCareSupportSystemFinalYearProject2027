@@ -361,11 +361,11 @@ export default function AdminPortal() {
                 addAction={<button className="button button-primary" disabled={loading} onClick={() => setDoctorDialog({ doctor: null })} type="button">Add doctor</button>}
                 renderActions={(doctor) => (
                   <>
-                    <button className="button button-soft" disabled={busy} onClick={() => setDoctorDialog({ doctor })} type="button">Edit {doctor.name}</button>
-                    <button className="button button-soft" disabled={busy} onClick={() => setPasswordResetDialog({ id: doctor.id, name: doctor.name })} type="button">Reset password for {doctor.name}</button>
+                    <button className="button button-soft" disabled={busy} onClick={() => setDoctorDialog({ doctor })} type="button">Edit</button>
+                    <button className="button button-soft" disabled={busy} onClick={() => setPasswordResetDialog({ id: doctor.id, name: doctor.name })} type="button">Reset Password</button>
                     {doctor.active
-                      ? <button className="button button-outline" disabled={busy} onClick={() => setConfirmation({ itemName: doctor.name, message: `Remove ${doctor.name}'s Doctor account? The account will be deactivated.`, action: () => deactivate(`/admin/doctors/${doctor.id}`) })} type="button">Remove {doctor.name}</button>
-                      : <button className="button button-outline" disabled={busy} onClick={() => setActive(`/admin/doctors/${doctor.id}`, true)} type="button">Reactivate {doctor.name}</button>}
+                      ? <button className="button button-outline" disabled={busy} onClick={() => setConfirmation({ itemName: doctor.name, message: `Remove ${doctor.name}'s Doctor account? The account will be deactivated.`, action: () => deactivate(`/admin/doctors/${doctor.id}`) })} type="button">Remove</button>
+                      : <button className="button button-outline" disabled={busy} onClick={() => setActive(`/admin/doctors/${doctor.id}`, true)} type="button">Reactivate</button>}
                   </>
                 )}
                 loading={loading}
@@ -395,12 +395,12 @@ export default function AdminPortal() {
                 addAction={<button className="button button-primary" disabled={loading} onClick={() => setPatientDialog(true)} type="button">Add patient</button>}
                 renderActions={(patient) => (
                   <>
-                    {patient.active && <button className="button button-soft" disabled={busy} onClick={() => setPasswordResetDialog({ id: patient.id, name: patient.name })} type="button">Reset password for {patient.name}</button>}
+                    {patient.active && <button className="button button-soft" disabled={busy} onClick={() => setPasswordResetDialog({ id: patient.id, name: patient.name })} type="button">Reset Password</button>}
                     {patient.active && <button className="button button-outline" disabled={busy} onClick={() => setConfirmation({
                       itemName: patient.name,
                       message: `Remove ${patient.name}'s account? The account will be deactivated and active record shares revoked.`,
                       action: () => deactivate(`/admin/patients/${patient.id}`),
-                    })} type="button">Remove {patient.name}</button>}
+                    })} type="button">Remove</button>}
                   </>
                 )}
                 loading={loading}
@@ -454,7 +454,7 @@ export default function AdminPortal() {
                 const activeDoctors = assignedDoctors.filter((doctor) => doctor.active)
                 return (
                   <>
-                    <button className="button button-soft" disabled={busy} onClick={() => setDepartmentDialog({ department })} type="button">Edit {department.name}</button>
+                    <button className="button button-soft" disabled={busy} onClick={() => setDepartmentDialog({ department })} type="button">Edit</button>
                     {department.active && <button className="button button-soft" disabled={busy} onClick={() => { setAssignmentDialog(department); setAssignmentDoctorId('') }} type="button">Assign Doctor</button>}
                     {department.active
                       ? <button className="button button-outline" disabled={busy} onClick={() => setConfirmation({
@@ -464,8 +464,8 @@ export default function AdminPortal() {
                             : `Remove ${department.name}? It will be deactivated and hidden from Doctor selection.`,
                           blocked: activeDoctors.length > 0,
                           action: () => deactivate(`/admin/departments/${department.id}`),
-                        })} type="button">Remove {department.name}</button>
-                      : <button className="button button-outline" disabled={busy} onClick={() => setActive(`/admin/departments/${department.id}`, true)} type="button">Reactivate {department.name}</button>}
+                        })} type="button">Remove</button>
+                      : <button className="button button-outline" disabled={busy} onClick={() => setActive(`/admin/departments/${department.id}`, true)} type="button">Reactivate</button>}
                   </>
                 )
               }}
@@ -504,7 +504,7 @@ export default function AdminPortal() {
               addAction={<button className="button button-primary" disabled={loading} onClick={() => setContactDialog({ contact: null })} type="button">Add contact</button>}
               renderActions={(contact) => (
                 <>
-                  <button className="button button-soft" disabled={busy} onClick={() => setContactDialog({ contact })} type="button">Edit {contact.label}</button>
+                  <button className="button button-soft" disabled={busy} onClick={() => setContactDialog({ contact })} type="button">Edit</button>
                   {contact.active && (
                     <button
                       className="button button-outline"
@@ -516,7 +516,7 @@ export default function AdminPortal() {
                       })}
                       type="button"
                     >
-                      Remove {contact.label}
+                      Remove
                     </button>
                   )}
                 </>

@@ -1,4 +1,5 @@
 const express = require("express");
+const mongoose = require("mongoose");
 const { z } = require("zod");
 const Appointment = require("../models/Appointment");
 const ClinicalUpdate = require("../models/ClinicalUpdate");
@@ -123,10 +124,41 @@ router.get("/appointments", async (req, res, next) => {
     const appointments = await Appointment.find({
       doctorId: req.user.id,
       hospitalId: req.user.hospitalId,
+      clearedByDoctorAt: null,
     })
       .populate("patientId", "name")
       .sort({ submittedAt: -1 });
     return res.json(appointments);
+  } catch (error) {
+    return next(error);
+  }
+});
+
+router.patch("/appointments/:id/clear", async (req, res, next) => {
+  try {
+    if (!mongoose.isValidObjectId(req.params.id)) {
+      return res.status(404).json({ message: "Appointment not found" });
+    }
+    const appointment = await Appointment.findOneAndUpdate(
+      {
+        _id: req.params.id,
+        doctorId: req.user.id,
+        hospitalId: req.user.hospitalId,
+        status: { $in: ["ACCEPTED", "DECLINED"] },
+        clearedByDoctorAt: null,
+      },
+      { $set: { clearedByDoctorAt: new Date() } },
+      { returnDocument: "after" }
+    );
+    if (!appointment) return res.status(404).json({ message: "Completed appointment not found" });
+    await auditAction({
+      actorId: req.user.id,
+      hospitalId: req.user.hospitalId,
+      action: "APPOINTMENT_CLEARED_FROM_DOCTOR_LIST",
+      resourceType: "Appointment",
+      resourceId: appointment._id,
+    });
+    return res.status(204).send();
   } catch (error) {
     return next(error);
   }

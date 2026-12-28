@@ -322,6 +322,11 @@
   font-size: 12px;
 }
 
+.notification-actions {
+  display: flex;
+  gap: 8px;
+}
+
 .notification-list {
   display: grid;
   gap: 8px;

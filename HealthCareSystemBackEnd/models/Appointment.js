@@ -16,6 +16,8 @@ const appointmentSchema = new mongoose.Schema(
     status: { type: String, enum: ["PENDING", "ACCEPTED", "DECLINED"], default: "PENDING", index: true },
     responseNote: { type: String, trim: true, maxlength: 1500, default: "" },
     requestAgainAfter: { type: Date, default: null },
+    clearedByPatientAt: { type: Date, default: null },
+    clearedByDoctorAt: { type: Date, default: null },
     submittedAt: { type: Date, default: Date.now, immutable: true },
     respondedAt: { type: Date, default: null },
   },
