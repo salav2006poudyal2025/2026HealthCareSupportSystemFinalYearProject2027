@@ -25,6 +25,7 @@ export default function DoctorPortal() {
   const [notice, setNotice] = useState('')
   const [busy, setBusy] = useState(false)
   const [clearingAppointmentId, setClearingAppointmentId] = useState('')
+  const [respondingAppointmentId, setRespondingAppointmentId] = useState('')
 
   const load = useCallback(async () => {
     try {
@@ -106,7 +107,11 @@ export default function DoctorPortal() {
   }
 
   async function respond(appointmentId, status, form) {
+    if (respondingAppointmentId) return
     const values = Object.fromEntries(new FormData(form))
+    setRespondingAppointmentId(appointmentId)
+    setError('')
+    setNotice('')
     try {
       await api.patch(`/doctor/appointments/${appointmentId}/respond`, {
         status,
@@ -117,6 +122,8 @@ export default function DoctorPortal() {
       await load()
     } catch (requestError) {
       setError(messageFrom(requestError, 'Appointment response could not be saved.'))
+    } finally {
+      setRespondingAppointmentId('')
     }
   }
 
@@ -213,8 +220,8 @@ export default function DoctorPortal() {
                       <label>Response / decline reason<textarea name="responseNote" maxLength="1500" /></label>
                       <label>For a decline: when can the Patient request again?<input name="requestAgainAfter" type="date" /></label>
                       <div className="portal-actions">
-                        <button className="button button-primary" onClick={(event) => respond(appointment.id, 'ACCEPTED', event.currentTarget.form)} type="button">Accept</button>
-                        <button className="button button-outline" onClick={(event) => {
+                        <button className="button button-primary" disabled={Boolean(respondingAppointmentId)} onClick={(event) => respond(appointment.id, 'ACCEPTED', event.currentTarget.form)} type="button">{respondingAppointmentId === appointment.id ? 'Saving…' : 'Accept'}</button>
+                        <button className="button button-outline" disabled={Boolean(respondingAppointmentId)} onClick={(event) => {
                           const form = event.currentTarget.form
                           if (!form.elements.responseNote.value.trim() || !form.elements.requestAgainAfter.value) {
                             setError('A decline reason and next-request date are required.')

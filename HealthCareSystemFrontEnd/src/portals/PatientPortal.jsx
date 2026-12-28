@@ -165,9 +165,11 @@ export default function PatientPortal() {
 
   async function submitAppointment(event) {
     event.preventDefault()
+    if (busy) return
     const form = event.currentTarget
     setError('')
     setNotice('')
+    setBusy(true)
     const values = Object.fromEntries(new FormData(form))
     const selectedDate = new Date(`${values.preferredDate}T12:00:00.000Z`)
     values.preferredDay = weekdays[selectedDate.getUTCDay()]
@@ -179,6 +181,8 @@ export default function PatientPortal() {
       await load()
     } catch (requestError) {
       setError(messageFrom(requestError, 'Appointment request could not be submitted.'))
+    } finally {
+      setBusy(false)
     }
   }
 
@@ -662,7 +666,7 @@ export default function PatientPortal() {
                 <label>Preferred date<input name="preferredDate" type="date" min={new Date().toISOString().slice(0, 10)} required /></label>
                 <label>Preferred time<input name="preferredTime" type="time" required /></label>
                 <label>Notes<textarea name="patientNotes" minLength="3" maxLength="1500" required /></label>
-                <button className="button button-primary" type="submit">Send request</button>
+                <button className="button button-primary" type="submit" disabled={busy}>{busy ? 'Sending request…' : 'Send request'}</button>
               </form>
               <PaginatedItems items={appointments} ariaLabel="Appointment pages" renderItem={(appointment) => (
                 <article className="portal-card" key={appointment.id}>

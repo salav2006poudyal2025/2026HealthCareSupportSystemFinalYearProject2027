@@ -4,6 +4,7 @@ import './App.css'
 import './portals/portal.css'
 import AuthPage from './pages/AuthPage'
 import LandingPage from './pages/LandingPage'
+import EmergencyPage from './pages/EmergencyPage'
 import { roles } from './data/roles'
 
 const AdminPortal = lazy(() => import('./portals/AdminPortal'))
@@ -16,6 +17,7 @@ function App() {
     <BrowserRouter>
       <Routes>
         <Route path="/" element={<LandingPage />} />
+        <Route path="/emergency" element={<EmergencyPage />} />
         <Route path="/:role/sign-in" element={<RoleAuth />} />
         <Route path="/:role/sign-up" element={<RoleSignUpRedirect />} />
         <Route path="/admin/dashboard" element={<Suspense fallback={<p className="portal-loading">Loading Admin portal…</p>}><AdminPortal /></Suspense>} />

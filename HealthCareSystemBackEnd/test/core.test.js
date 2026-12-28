@@ -126,13 +126,31 @@ test("unrecognized Doctor username and password are rejected", async () => {
 });
 
 test("Patient login requires explicit Terms and Conditions acceptance", async () => {
-  const response = await request(app).post("/api/auth/login").send({
-    identifier: "patient@example.test",
-    password: "patient-password",
+  const User = require("../models/User");
+  const originalFind = User.findByNormalizedEmail;
+  const patient = {
+    id: "patient-test-id",
+    name: "Test Patient",
+    email: "patient@example.test",
     role: "PATIENT",
+    active: true,
+    comparePassword: async (password) => password === "patient-password",
+  };
+  User.findByNormalizedEmail = () => ({
+    select() { return this; },
+    limit() { return Promise.resolve([patient]); },
   });
-  assert.equal(response.status, 400);
-  assert.match(response.body.message, /accept the Terms and Conditions/);
+  try {
+    const response = await request(app).post("/api/auth/login").send({
+      identifier: "patient@example.test",
+      password: "patient-password",
+      role: "PATIENT",
+    });
+    assert.equal(response.status, 400);
+    assert.match(response.body.message, /accept the Terms and Conditions/);
+  } finally {
+    User.findByNormalizedEmail = originalFind;
+  }
 });
 
 test("emergency triage is returned before AI configuration is required", async () => {
