@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import { CircleMarker, MapContainer, Popup, TileLayer } from 'react-leaflet'
+import { ExternalLink, MapPin } from 'lucide-react'
 import 'leaflet/dist/leaflet.css'
 import api from '../../services/api'
 import usePortalGuard from '../../hooks/usePortalGuard'
@@ -747,27 +748,32 @@ export default function PatientPortal() {
                     <button className="button button-outline emergency-search-submit" type="submit" disabled={busy}>Search this place</button>
                   </form>
                 </section>
-                {locationName && <p>{locationName}</p>}
+                {locationName && <p className="emergency-detected-location"><MapPin size={16} aria-hidden="true" /><span>{locationName}</span></p>}
               </article>
               {location && (
-                <MapContainer className="portal-map" center={[location.latitude, location.longitude]} key={`${location.latitude}:${location.longitude}`} zoom={13} scrollWheelZoom>
-                  <TileLayer attribution='&copy; OpenStreetMap contributors' url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png" />
-                  <CircleMarker center={[location.latitude, location.longitude]} radius={9}><Popup>Your location</Popup></CircleMarker>
-                  {places.map((place) => (
-                    <CircleMarker center={[place.latitude, place.longitude]} key={`${place.type}-${place.id}`} radius={7}>
-                      <Popup>{place.name} ({place.type})</Popup>
-                    </CircleMarker>
-                  ))}
-                </MapContainer>
+                <div className="emergency-map-shell">
+                  <MapContainer className="portal-map" center={[location.latitude, location.longitude]} key={`${location.latitude}:${location.longitude}`} zoom={14} scrollWheelZoom>
+                    <TileLayer attribution='&copy; OpenStreetMap contributors' url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png" />
+                    <CircleMarker center={[location.latitude, location.longitude]} radius={9}><Popup>Your location</Popup></CircleMarker>
+                    {places.map((place) => (
+                      <CircleMarker center={[place.latitude, place.longitude]} key={`${place.type}-${place.id}`} radius={7}>
+                        <Popup>{place.name} ({place.type})</Popup>
+                      </CircleMarker>
+                    ))}
+                  </MapContainer>
+                </div>
               )}
               {location && !places.length && <p className="portal-empty">No nearby facilities were returned by OpenStreetMap.</p>}
-              <PaginatedItems items={places} ariaLabel="Nearby facility pages" renderItem={(place) => (
-                <article className="portal-card portal-list-row" key={`${place.type}-${place.id}`}>
-                  <span>
-                    {place.name} · {place.type}
-                    {distanceInKm(location, place) !== null && ` · ${distanceInKm(location, place).toFixed(1)} km away`}
-                  </span>
-                  <a href={`https://www.openstreetmap.org/?mlat=${place.latitude}&mlon=${place.longitude}#map=17/${place.latitude}/${place.longitude}`} target="_blank" rel="noreferrer">Directions</a>
+              <PaginatedItems items={[...places].sort((left, right) => (distanceInKm(location, left) ?? Infinity) - (distanceInKm(location, right) ?? Infinity))} ariaLabel="Nearby facility pages" renderItem={(place) => (
+                <article className="emergency-result-card" key={`${place.type}-${place.id}`}>
+                  <div className="emergency-result-info">
+                    <strong>{place.name}</strong>
+                    <div className="emergency-result-meta">
+                      <span className="emergency-result-type">{place.type === 'hospital' ? 'Hospital' : 'Pharmacy'}</span>
+                      {distanceInKm(location, place) !== null && <span className="emergency-result-distance">{distanceInKm(location, place).toFixed(1)} km away</span>}
+                    </div>
+                  </div>
+                  <a className="emergency-directions-link" href={`https://www.openstreetmap.org/?mlat=${place.latitude}&mlon=${place.longitude}#map=17/${place.latitude}/${place.longitude}`} target="_blank" rel="noreferrer">Directions <ExternalLink size={15} aria-hidden="true" /></a>
                 </article>
               )} />
             </div>
