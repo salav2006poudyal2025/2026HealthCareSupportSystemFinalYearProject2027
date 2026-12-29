@@ -2,7 +2,6 @@ import { useCallback, useEffect, useState } from 'react'
 import { CircleMarker, MapContainer, Popup, TileLayer } from 'react-leaflet'
 import 'leaflet/dist/leaflet.css'
 import api from '../../services/api'
-import NotificationCenter from '../../components/shared/NotificationCenter'
 import usePortalGuard from '../../hooks/usePortalGuard'
 import { signOut } from '../../services/session'
 import { openPrivateDocument } from '../../services/privateDocuments'
@@ -482,17 +481,17 @@ export default function PatientPortal() {
     <AppShell
       role="patient"
       roleLabel="Patient"
+      signInPath="/patient/sign-in"
       sections={sections}
       activeSection={section}
       userName={profile?.name}
       onSectionChange={setSection}
+      onNotification={handleNotification}
       onSignOut={() => signOut('/patient/sign-in')}
     >
       <PageHeader eyebrow="PATIENT WORKSPACE" title={section} description="Keep your care, records, and support in one place." />
           {error && <p className="portal-error" role="alert">{error}</p>}
           {notice && <p className="portal-notice" role="status">{notice}</p>}
-          <NotificationCenter onNotification={handleNotification} signInPath="/patient/sign-in" />
-
           {section === 'Dashboard' && (
             <>
               <article className="dashboard-welcome">
@@ -546,13 +545,16 @@ export default function PatientPortal() {
                   </div>
                 ))}
                 {!permissions.length && <p className="portal-empty">No Doctors currently have access to your profile.</p>}
-                <label>Grant profile access to a hospital Doctor
-                  <select value={profileDoctorId} onChange={(event) => setProfileDoctorId(event.target.value)}>
-                    <option value="">Choose Doctor</option>
+                <div className="profile-access-grant">
+                  <label className="profile-access-label" htmlFor="profile-doctor-select">Grant profile access to a hospital doctor</label>
+                  <div className="profile-access-controls">
+                  <select id="profile-doctor-select" className="profile-access-select" value={profileDoctorId} onChange={(event) => setProfileDoctorId(event.target.value)}>
+                    <option value="">Choose a doctor...</option>
                     {doctors.map((doctor) => <option key={doctor.id} value={doctor.id}>{doctor.name} — {doctor.department}</option>)}
                   </select>
-                </label>
-                <button className="button button-soft" disabled={!profileDoctorId} onClick={() => grantProfileAccess(profileDoctorId)} type="button">Grant profile access</button>
+                    <button className={`button profile-access-button${profileDoctorId ? ' button-primary is-selected' : ''}`} disabled={!profileDoctorId} onClick={() => grantProfileAccess(profileDoctorId)} type="button">Grant profile access</button>
+                  </div>
+                </div>
               </article>
             </div>
           )}

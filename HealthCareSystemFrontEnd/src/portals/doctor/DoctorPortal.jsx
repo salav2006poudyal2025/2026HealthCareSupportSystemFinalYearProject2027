@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
 import api from '../../services/api'
-import NotificationCenter from '../../components/shared/NotificationCenter'
 import usePortalGuard from '../../hooks/usePortalGuard'
 import { signOut } from '../../services/session'
 import { openPrivateDocument } from '../../services/privateDocuments'
@@ -159,17 +158,17 @@ export default function DoctorPortal() {
     <AppShell
       role="doctor"
       roleLabel="Doctor"
+      signInPath="/doctor/sign-in"
       userName={doctorName}
       sections={sections}
       activeSection={section}
       onSectionChange={setSection}
+      onNotification={handleNotification}
       onSignOut={() => signOut('/doctor/sign-in')}
     >
       <PageHeader eyebrow="DOCTOR WORKSPACE" title={section} description="Secure, permission-aware care management." />
           {error && <p className="portal-error" role="alert">{error}</p>}
           {notice && <p className="portal-notice" role="status">{notice}</p>}
-          <NotificationCenter onNotification={handleNotification} signInPath="/doctor/sign-in" />
-
           {section === 'Dashboard' && (stats ? (
             <>
               <article className="dashboard-welcome">

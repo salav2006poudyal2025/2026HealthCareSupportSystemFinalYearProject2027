@@ -1,7 +1,9 @@
 import { useState } from 'react'
 
 function profileValue(value) {
-  return Array.isArray(value) && value.length ? value.join(', ') : value || 'Not provided'
+  if (Array.isArray(value)) return value.length ? value.join(', ') : 'Not provided'
+  if (typeof value === 'string') return value.trim() ? value : 'Not provided'
+  return value || 'Not provided'
 }
 
 function profileDate(value) {
@@ -48,12 +50,15 @@ export default function PatientProfileSection({ profile, busy, onSave }) {
           <button className="button button-primary" type="button" onClick={() => setEditing(true)}>Edit profile</button>
         </div>
         <dl className="patient-profile-read-grid">
-          {entries.map(([label, value]) => (
-            <div key={label}>
-              <dt>{label}</dt>
-              <dd>{profileValue(value)}</dd>
-            </div>
-          ))}
+          {entries.map(([label, value]) => {
+            const displayValue = profileValue(value)
+            return (
+              <div key={label}>
+                <dt>{label}</dt>
+                <dd className={displayValue === 'Not provided' ? 'is-empty' : undefined}>{displayValue}</dd>
+              </div>
+            )
+          })}
         </dl>
       </article>
     )

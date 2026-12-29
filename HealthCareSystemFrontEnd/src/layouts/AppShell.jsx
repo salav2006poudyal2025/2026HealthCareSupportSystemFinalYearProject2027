@@ -9,11 +9,14 @@ import {
   X,
 } from 'lucide-react'
 import Brand from '../components/shared/Brand'
+import NotificationBell from '../components/notifications/NotificationBell'
 
 export function AppShell({
   role,
   roleLabel,
   userName,
+  signInPath,
+  onNotification,
   sections,
   activeSection,
   onSectionChange,
@@ -77,8 +80,15 @@ export function AppShell({
           </button>
           <div className="app-breadcrumb care-shell__breadcrumb"><span>SmartCare</span><ChevronRight size={14} /><strong>{activeSection}</strong></div>
           <div className="app-topbar-actions care-shell__topbar-actions">
-            {userName && <span className="app-user-name care-shell__user-name" title={userName}>{userName}</span>}
-            <span className="app-user-avatar care-shell__avatar" aria-label={`${userName || roleLabel} account`}><UserRound size={18} /></span>
+            <NotificationBell signInPath={signInPath} onNotification={onNotification} />
+            <span className="app-topbar-divider" aria-hidden="true" />
+            <div className="app-profile-cluster" aria-label={`${userName || roleLabel} account`}>
+              <span className="app-profile-copy">
+                <span className="app-profile-name" title={userName || roleLabel}>{userName || roleLabel}</span>
+                {userName && <small className="app-profile-role">{roleLabel}</small>}
+              </span>
+              <span className="app-user-avatar care-shell__avatar" aria-hidden="true"><UserRound size={18} /></span>
+            </div>
           </div>
         </header>
         <section className="app-content care-shell__content" id="care-shell-content" tabIndex="-1">{children}</section>

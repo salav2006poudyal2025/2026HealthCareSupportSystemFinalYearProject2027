@@ -15,7 +15,7 @@ vi.mock('../../hooks/usePortalGuard', () => ({
   default: () => 'authorized',
 }))
 
-vi.mock('../../components/shared/NotificationCenter', () => ({
+vi.mock('../../components/notifications/NotificationBell', () => ({
   default: () => null,
 }))
 

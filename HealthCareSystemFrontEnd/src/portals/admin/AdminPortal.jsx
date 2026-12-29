@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import { KeyRound, Pencil, Plus, RotateCcw, Trash2, UserRoundPlus } from 'lucide-react'
 import api from '../../services/api'
-import NotificationCenter from '../../components/shared/NotificationCenter'
 import usePortalGuard from '../../hooks/usePortalGuard'
 import { signOut } from '../../services/session'
 import { portalMessageFrom as messageFrom } from '../../utils/errorMessage'
@@ -301,6 +300,7 @@ export default function AdminPortal() {
     <AppShell
       role="admin"
       roleLabel="Administrator"
+      signInPath="/admin/sign-in"
       sections={sections}
       activeSection={section}
       onSectionChange={changeSection}
@@ -323,7 +323,6 @@ export default function AdminPortal() {
       />
           {error && <p className="portal-error" role="alert">{error}</p>}
           {notice && <p className="portal-notice" role="status">{notice}</p>}
-          <NotificationCenter signInPath="/admin/sign-in" />
           {section === 'Dashboard' && (
             stats ? (
               <>
