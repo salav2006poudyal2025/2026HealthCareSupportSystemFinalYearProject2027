@@ -71,14 +71,14 @@ export default function AdminRecordList({
                       <button type="button" onClick={() => sortBy(column)}>{column.label}</button>
                     </th>
                   ))}
-                  <th scope="col">Actions</th>
+                  <th className="admin-actions-heading" scope="col">Actions</th>
                 </tr>
               </thead>
               <tbody>
                 {pageItems.map((item) => (
                   <tr key={item.id}>
                     {columns.map((column) => <td key={column.key}>{column.render ? column.render(item) : item[column.key]}</td>)}
-                    <td><div className="admin-record-actions">{renderActions(item)}</div></td>
+                    <td className="admin-actions-cell"><div className="admin-record-actions">{renderActions(item)}</div></td>
                   </tr>
                 ))}
               </tbody>

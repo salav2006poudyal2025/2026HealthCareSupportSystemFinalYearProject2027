@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
-import { Plus } from 'lucide-react'
+import { KeyRound, Pencil, Plus, RotateCcw, Trash2, UserRoundPlus } from 'lucide-react'
 import api from '../../services/api'
 import NotificationCenter from '../../components/shared/NotificationCenter'
 import usePortalGuard from '../../hooks/usePortalGuard'
@@ -374,11 +374,11 @@ export default function AdminPortal() {
                 onPageChange={setPage}
                 renderActions={(doctor) => (
                   <>
-                    <button className="button button-soft" disabled={busy} onClick={() => setDoctorDialog({ doctor })} type="button">Edit</button>
-                    <button className="button button-soft" disabled={busy} onClick={() => setPasswordResetDialog({ id: doctor.id, name: doctor.name })} type="button">Reset Password</button>
+                    <button aria-label={`Edit ${doctor.name}`} className="admin-action-button admin-action-edit" disabled={busy} onClick={() => setDoctorDialog({ doctor })} title="Edit doctor" type="button"><Pencil size={15} aria-hidden="true" /></button>
+                    <button aria-label={`Reset password for ${doctor.name}`} className="admin-action-button admin-action-reset" disabled={busy} onClick={() => setPasswordResetDialog({ id: doctor.id, name: doctor.name })} title="Reset password" type="button"><KeyRound size={15} aria-hidden="true" /></button>
                     {doctor.active
-                      ? <button className="button button-outline" disabled={busy} onClick={() => setConfirmation({ itemName: doctor.name, message: `Remove ${doctor.name}'s Doctor account? They will be inactive immediately and permanently deleted after seven days unless reactivated.`, action: () => deactivate(`/admin/doctors/${doctor.id}`) })} type="button">Remove</button>
-                      : <button className="button button-outline" disabled={busy} onClick={() => setActive(`/admin/doctors/${doctor.id}`, true)} type="button">Reactivate</button>}
+                      ? <button aria-label={`Remove ${doctor.name}`} className="admin-action-button admin-action-remove" disabled={busy} onClick={() => setConfirmation({ itemName: doctor.name, message: `Remove ${doctor.name}'s Doctor account? They will be inactive immediately and permanently deleted after seven days unless reactivated.`, action: () => deactivate(`/admin/doctors/${doctor.id}`) })} title="Remove doctor" type="button"><Trash2 size={15} aria-hidden="true" /></button>
+                      : <button aria-label={`Reactivate ${doctor.name}`} className="admin-action-button admin-action-reset" disabled={busy} onClick={() => setActive(`/admin/doctors/${doctor.id}`, true)} title="Reactivate doctor" type="button"><RotateCcw size={15} aria-hidden="true" /></button>}
                   </>
                 )}
                 loading={loading}
@@ -407,12 +407,12 @@ export default function AdminPortal() {
                 onPageChange={setPage}
                 renderActions={(patient) => (
                   <>
-                    {patient.active && <button className="button button-soft" disabled={busy} onClick={() => setPasswordResetDialog({ id: patient.id, name: patient.name })} type="button">Reset Password</button>}
-                    {patient.active && <button className="button button-outline" disabled={busy} onClick={() => setConfirmation({
+                    {patient.active && <button aria-label={`Reset password for ${patient.name}`} className="admin-action-button admin-action-reset" disabled={busy} onClick={() => setPasswordResetDialog({ id: patient.id, name: patient.name })} title="Reset password" type="button"><KeyRound size={15} aria-hidden="true" /></button>}
+                    {patient.active && <button aria-label={`Remove ${patient.name}`} className="admin-action-button admin-action-remove" disabled={busy} onClick={() => setConfirmation({
                       itemName: patient.name,
                       message: `Permanently delete ${patient.name}'s account and associated profile, records, appointments, shares, and notifications? This action is permanent and cannot be undone.`,
                       action: () => deactivate(`/admin/patients/${patient.id}`),
-                    })} type="button">Remove</button>}
+                    })} title="Remove patient" type="button"><Trash2 size={15} aria-hidden="true" /></button>}
                   </>
                 )}
                 loading={loading}
@@ -465,18 +465,18 @@ export default function AdminPortal() {
                 const activeDoctors = assignedDoctors.filter((doctor) => doctor.active)
                 return (
                   <>
-                    <button className="button button-soft" disabled={busy} onClick={() => setDepartmentDialog({ department })} type="button">Edit</button>
-                    {department.active && <button className="button button-soft" disabled={busy} onClick={() => { setAssignmentDialog(department); setAssignmentDoctorId('') }} type="button">Assign Doctor</button>}
+                    <button aria-label={`Edit ${department.name}`} className="admin-action-button admin-action-edit" disabled={busy} onClick={() => setDepartmentDialog({ department })} title="Edit department" type="button"><Pencil size={15} aria-hidden="true" /></button>
+                    {department.active && <button aria-label={`Assign doctor to ${department.name}`} className="admin-action-button admin-action-edit" disabled={busy} onClick={() => { setAssignmentDialog(department); setAssignmentDoctorId('') }} title="Assign doctor" type="button"><UserRoundPlus size={15} aria-hidden="true" /></button>}
                     {department.active
-                      ? <button className="button button-outline" disabled={busy} onClick={() => setConfirmation({
+                      ? <button aria-label={`Remove ${department.name}`} className="admin-action-button admin-action-remove" disabled={busy} onClick={() => setConfirmation({
                           itemName: department.name,
                           message: assignedDoctors.length
                             ? `Remove ${department.name}? Assigned Doctors: ${assignedDoctors.map((doctor) => doctor.name).join(', ')}. Active Doctors must be moved or deactivated first.`
                             : `Remove ${department.name}? It will be deactivated and hidden from Doctor selection.`,
                           blocked: activeDoctors.length > 0,
                           action: () => deactivate(`/admin/departments/${department.id}`),
-                        })} type="button">Remove</button>
-                      : <button className="button button-outline" disabled={busy} onClick={() => setActive(`/admin/departments/${department.id}`, true)} type="button">Reactivate</button>}
+                        })} title="Remove department" type="button"><Trash2 size={15} aria-hidden="true" /></button>
+                      : <button aria-label={`Reactivate ${department.name}`} className="admin-action-button admin-action-reset" disabled={busy} onClick={() => setActive(`/admin/departments/${department.id}`, true)} title="Reactivate department" type="button"><RotateCcw size={15} aria-hidden="true" /></button>}
                   </>
                 )
               }}
@@ -514,10 +514,11 @@ export default function AdminPortal() {
               onPageChange={setPage}
               renderActions={(contact) => (
                 <>
-                  <button className="button button-soft" disabled={busy} onClick={() => setContactDialog({ contact })} type="button">Edit</button>
+                  <button aria-label={`Edit ${contact.label}`} className="admin-action-button admin-action-edit" disabled={busy} onClick={() => setContactDialog({ contact })} title="Edit contact" type="button"><Pencil size={15} aria-hidden="true" /></button>
                   {contact.active && (
                     <button
-                      className="button button-outline"
+                      className="admin-action-button admin-action-remove"
+                      aria-label={`Remove ${contact.label}`}
                       disabled={busy}
                       onClick={() => setConfirmation({
                         itemName: contact.label,
@@ -525,8 +526,9 @@ export default function AdminPortal() {
                         action: () => deactivate(`/admin/emergency-contacts/${contact.id}`),
                       })}
                       type="button"
+                      title="Remove contact"
                     >
-                      Remove
+                      <Trash2 size={15} aria-hidden="true" />
                     </button>
                   )}
                 </>

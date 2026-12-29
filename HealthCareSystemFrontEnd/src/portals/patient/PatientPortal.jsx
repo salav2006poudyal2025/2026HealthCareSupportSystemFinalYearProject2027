@@ -50,6 +50,7 @@ export default function PatientPortal() {
   const [doctors, setDoctors] = useState([])
   const [appointments, setAppointments] = useState([])
   const [documents, setDocuments] = useState([])
+  const [selectedDocumentName, setSelectedDocumentName] = useState('')
   const [updates, setUpdates] = useState([])
   const [permissions, setPermissions] = useState([])
   const [documentShares, setDocumentShares] = useState({})
@@ -604,23 +605,42 @@ export default function PatientPortal() {
 
           {section === 'Medical Records' && (
             <div className="portal-stack">
-              <form className="portal-form portal-card" encType="multipart/form-data" onSubmit={uploadDocument}>
+              <form className="portal-form portal-card medical-upload-card" encType="multipart/form-data" onSubmit={uploadDocument}>
                 <h2>Upload a private record</h2>
-                <label>PDF or image<input name="file" type="file" accept="application/pdf,image/jpeg,image/png,image/webp" required /></label>
-                <small>Maximum 15 MB. Documents are stored privately and are not analyzed by AI.</small>
-                <button className="button button-primary" type="submit" disabled={busy}>{busy ? 'Uploading…' : 'Upload document'}</button>
+                <label className="medical-upload-dropzone">
+                  <Icon name="upload" size={26} />
+                  <strong>{selectedDocumentName || 'Choose a PDF or image'}</strong>
+                  <small>Maximum 15 MB. Documents are stored privately and are not analyzed by AI.</small>
+                  <input name="file" type="file" accept="application/pdf,image/jpeg,image/png,image/webp" required onChange={(event) => setSelectedDocumentName(event.target.files?.[0]?.name || '')} />
+                </label>
+                <div className="medical-upload-footer">
+                  <button className="button button-primary" type="submit" disabled={busy}>{busy ? 'Uploading…' : 'Upload document'}</button>
+                </div>
               </form>
               <PaginatedItems items={documents} ariaLabel="Medical record pages" renderItem={(document) => (
-                <article className="portal-card portal-list-row" key={document.id}>
-                  <div><strong>{document.originalName}</strong><small>{new Date(document.createdAt).toLocaleString()} · {Math.ceil(document.bytes / 1024)} KB</small></div>
-                  <button className="button button-soft" onClick={() => downloadDocument(document.id)} type="button">View / download</button>
-                  <form className="portal-inline" onSubmit={(event) => event.preventDefault()}>
-                    <select name="doctorId" defaultValue=""><option value="">Share with Doctor</option>{doctors.map((doctor) => <option key={doctor.id} value={doctor.id}>{doctor.name}</option>)}</select>
-                    <button className="button button-soft" onClick={(event) => shareDocument(document.id, event)} type="button">Share</button>
-                  </form>
-                  <button className="button button-outline" onClick={() => showDocumentShares(document.id)} type="button">Show shares</button>
-                  {(documentShares[document.id] || []).map((share) => <button className="text-button" key={share.id} onClick={() => revokeDocumentShare(document.id, share.doctorId?.id)} type="button">Revoke {share.doctorId?.name || 'Doctor'}</button>)}
-                  <button className="button button-outline" disabled={busy} onClick={() => deleteDocument(document.id)} type="button">Delete</button>
+                <article className="portal-card medical-record-card" key={document.id}>
+                  <div className="medical-record-top-row">
+                    <div className="medical-record-info">
+                      <span className="medical-record-icon"><Icon name="records" size={21} /></span>
+                      <div><strong>{document.originalName}</strong><small>{new Date(document.createdAt).toLocaleString()} · {Math.ceil(document.bytes / 1024)} KB</small></div>
+                    </div>
+                    <div className="medical-record-actions">
+                      <button className="button button-outline" onClick={() => downloadDocument(document.id)} type="button">View / download</button>
+                      <button className="button medical-record-delete" disabled={busy} onClick={() => deleteDocument(document.id)} type="button">Delete</button>
+                    </div>
+                  </div>
+                  <div className="medical-record-sharing">
+                    <div className="medical-record-sharing-controls">
+                      <form className="medical-record-share-form" onSubmit={(event) => event.preventDefault()}>
+                        <select aria-label="Share with Doctor" name="doctorId" defaultValue=""><option value="">Share with Doctor</option>{doctors.map((doctor) => <option key={doctor.id} value={doctor.id}>{doctor.name}</option>)}</select>
+                        <button className="button button-primary" onClick={(event) => shareDocument(document.id, event)} type="button">Share</button>
+                      </form>
+                      <button className="button button-outline" onClick={() => showDocumentShares(document.id)} type="button">Show shares</button>
+                    </div>
+                    {!!(documentShares[document.id] || []).length && <div className="medical-record-share-list" aria-label="Doctors with access">
+                      {(documentShares[document.id] || []).map((share) => <span className="medical-record-share-chip" key={share.id}>{share.doctorId?.name || 'Doctor'}<button aria-label={`Revoke access for ${share.doctorId?.name || 'Doctor'}`} onClick={() => revokeDocumentShare(document.id, share.doctorId?.id)} type="button">Revoke</button></span>)}
+                    </div>}
+                  </div>
                 </article>
               )} />
               {!documents.length && <p className="portal-empty">No records uploaded yet.</p>}
