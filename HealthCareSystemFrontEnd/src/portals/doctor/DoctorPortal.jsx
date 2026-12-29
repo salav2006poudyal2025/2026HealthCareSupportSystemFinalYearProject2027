@@ -2,12 +2,12 @@ import { useCallback, useEffect, useState } from 'react'
 import api from '../../services/api'
 import usePortalGuard from '../../hooks/usePortalGuard'
 import { signOut } from '../../services/session'
-import { openPrivateDocument } from '../../services/privateDocuments'
 import { portalMessageFrom as messageFrom } from '../../utils/errorMessage'
 import { AppShell } from '../../layouts/AppShell'
 import { PageHeader } from '../../components/shared/PageHeader'
 import StatusBadge from '../../components/shared/StatusBadge'
 import PaginatedItems from '../../components/shared/PaginatedItems'
+import DocumentPreviewModal from '../../components/documents/DocumentPreviewModal'
 
 const sections = ['Dashboard', 'Shared Patients', 'Appointments', 'Clinical Updates', 'Shared Documents']
 
@@ -18,6 +18,7 @@ export default function DoctorPortal() {
   const [patients, setPatients] = useState([])
   const [appointments, setAppointments] = useState([])
   const [documents, setDocuments] = useState([])
+  const [previewDocument, setPreviewDocument] = useState(null)
   const [doctorName, setDoctorName] = useState('')
   const [selectedProfile, setSelectedProfile] = useState(null)
   const [error, setError] = useState('')
@@ -143,14 +144,6 @@ export default function DoctorPortal() {
     }
   }
 
-  async function download(documentId) {
-    try {
-      await openPrivateDocument(`/documents/${documentId}/download`)
-    } catch (requestError) {
-      setError(messageFrom(requestError, 'Document access is unavailable.'))
-    }
-  }
-
   if (authorized === 'loading') return <p className="portal-loading">Verifying Doctor session…</p>
   if (authorized === 'unavailable') return <p className="portal-loading" role="alert">Doctor portal could not connect to the backend.</p>
 
@@ -265,12 +258,13 @@ export default function DoctorPortal() {
               <PaginatedItems items={documents} ariaLabel="Shared document pages" renderItem={(document) => (
                 <article className="portal-card portal-list-row" key={document.id}>
                   <div><strong>{document.originalName}</strong><small>{new Date(document.createdAt).toLocaleString()}</small></div>
-                  <button className="button button-primary" onClick={() => download(document.id)} type="button">Preview / download</button>
+                  <button className="button button-primary" onClick={() => setPreviewDocument(document)} type="button">Preview / download</button>
                 </article>
               )} />
               {!documents.length && <p className="portal-empty">No active documents have been shared with you.</p>}
             </div>
           )}
+      {previewDocument && <DocumentPreviewModal key={previewDocument.id} document={previewDocument} path={`/documents/${previewDocument.id}/download`} onClose={() => setPreviewDocument(null)} />}
     </AppShell>
   )
 }

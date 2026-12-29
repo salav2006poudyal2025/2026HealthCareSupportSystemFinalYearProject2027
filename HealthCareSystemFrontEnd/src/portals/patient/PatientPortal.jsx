@@ -5,7 +5,6 @@ import 'leaflet/dist/leaflet.css'
 import api from '../../services/api'
 import usePortalGuard from '../../hooks/usePortalGuard'
 import { signOut } from '../../services/session'
-import { openPrivateDocument } from '../../services/privateDocuments'
 import { messageFrom } from '../../utils/errorMessage'
 import { AppShell } from '../../layouts/AppShell'
 import { PageHeader } from '../../components/shared/PageHeader'
@@ -15,6 +14,7 @@ import PatientProfileSection from '../../components/patient/PatientProfileSectio
 import PatientDoctorFinder from '../../components/patient/PatientDoctorFinder'
 import PaginatedItems from '../../components/shared/PaginatedItems'
 import Icon from '../../components/shared/Icon'
+import DocumentPreviewModal from '../../components/documents/DocumentPreviewModal'
 
 const sections = ['Dashboard', 'My Profile', 'AI Health Assistant', 'Medical Records', 'Find Doctors', 'My Appointments', 'Clinical Updates', 'Emergency']
 const weekdays = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday']
@@ -50,6 +50,7 @@ export default function PatientPortal() {
   const [doctors, setDoctors] = useState([])
   const [appointments, setAppointments] = useState([])
   const [documents, setDocuments] = useState([])
+  const [previewDocument, setPreviewDocument] = useState(null)
   const [selectedDocumentName, setSelectedDocumentName] = useState('')
   const [updates, setUpdates] = useState([])
   const [permissions, setPermissions] = useState([])
@@ -274,14 +275,6 @@ export default function PatientPortal() {
       await showDocumentShares(documentId)
     } catch (requestError) {
       setError(messageFrom(requestError, 'Access could not be revoked.'))
-    }
-  }
-
-  async function downloadDocument(documentId) {
-    try {
-      await openPrivateDocument(`/documents/${documentId}/download`)
-    } catch (requestError) {
-      setError(messageFrom(requestError, 'Document preview is unavailable.'))
     }
   }
 
@@ -628,7 +621,7 @@ export default function PatientPortal() {
                       <div><strong>{document.originalName}</strong><small>{new Date(document.createdAt).toLocaleString()} · {Math.ceil(document.bytes / 1024)} KB</small></div>
                     </div>
                     <div className="medical-record-actions">
-                      <button className="button button-outline" onClick={() => downloadDocument(document.id)} type="button">View / download</button>
+                      <button className="button button-outline" onClick={() => setPreviewDocument(document)} type="button">View / download</button>
                       <button className="button medical-record-delete" disabled={busy} onClick={() => deleteDocument(document.id)} type="button">Delete</button>
                     </div>
                   </div>
@@ -778,6 +771,7 @@ export default function PatientPortal() {
               )} />
             </div>
           )}
+      {previewDocument && <DocumentPreviewModal key={previewDocument.id} document={previewDocument} path={`/documents/${previewDocument.id}/download`} onClose={() => setPreviewDocument(null)} />}
     </AppShell>
   )
 }
