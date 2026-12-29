@@ -1,21 +1,18 @@
 import { useCallback, useEffect, useState } from 'react'
 import { Plus } from 'lucide-react'
-import api from '../api'
-import NotificationCenter from './NotificationCenter'
-import { signOut, usePortalGuard } from './portalUtils'
-import { AppShell } from '../components/AppShell'
-import { PageHeader, StatusBadge } from '../components/UI'
-import AdminDialog from '../components/AdminDialog'
-import AdminRecordList from '../components/AdminRecordList'
-import AdminEmergencyContactForm from '../components/AdminEmergencyContactForm'
+import api from '../../services/api'
+import NotificationCenter from '../../components/shared/NotificationCenter'
+import usePortalGuard from '../../hooks/usePortalGuard'
+import { signOut } from '../../services/session'
+import { portalMessageFrom as messageFrom } from '../../utils/errorMessage'
+import { AppShell } from '../../layouts/AppShell'
+import { PageHeader } from '../../components/shared/PageHeader'
+import StatusBadge from '../../components/shared/StatusBadge'
+import AdminDialog from '../../components/admin/AdminDialog'
+import AdminRecordList from '../../components/admin/AdminRecordList'
+import AdminEmergencyContactForm from '../../components/admin/AdminEmergencyContactForm'
 
 const sections = ['Dashboard', 'Doctors', 'Patients', 'Departments', 'Emergency contacts']
-
-function messageFrom(error, fallback) {
-  if (error.response?.data?.message) return error.response.data.message
-  if (!error.response) return 'Unable to connect to the SmartCare server.'
-  return fallback
-}
 
 function DoctorForm({ doctor, departments, busy, onSubmit, onCancel }) {
   return (

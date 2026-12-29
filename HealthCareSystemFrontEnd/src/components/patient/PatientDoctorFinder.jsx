@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react'
-import PaginatedItems from './PaginatedItems'
+import PaginatedItems from '../shared/PaginatedItems'
 
 export default function PatientDoctorFinder({ doctors, onRequestAppointment }) {
   const [search, setSearch] = useState('')

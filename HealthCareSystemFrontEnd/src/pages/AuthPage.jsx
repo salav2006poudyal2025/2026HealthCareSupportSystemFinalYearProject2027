@@ -2,9 +2,9 @@ import { useState } from 'react'
 import axios from 'axios'
 import { useForm } from 'react-hook-form'
 import { z } from 'zod'
-import api from '../api'
-import Brand from '../components/Brand'
-import Icon from '../components/Icon'
+import api from '../services/api'
+import Brand from '../components/shared/Brand'
+import Icon from '../components/shared/Icon'
 import { roles } from '../data/roles'
 
 export default function AuthPage({ role }) {

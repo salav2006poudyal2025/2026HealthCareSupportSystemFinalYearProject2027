@@ -1,11 +1,8 @@
 import { useCallback, useEffect, useState } from 'react'
 import { io } from 'socket.io-client'
-import api from '../api'
-import { signOut } from './portalUtils'
-
-function messageFrom(error) {
-  return error.response?.data?.message || 'Notifications could not be loaded.'
-}
+import api from '../../services/api'
+import { signOut } from '../../services/session'
+import { messageFrom } from '../../utils/errorMessage'
 
 export default function NotificationCenter({ signInPath, onNotification }) {
   const [notifications, setNotifications] = useState([])
@@ -27,7 +24,7 @@ export default function NotificationCenter({ signInPath, onNotification }) {
         signOut(signInPath)
         return
       }
-      setError(messageFrom(requestError))
+      setError(messageFrom(requestError, 'Notifications could not be loaded.'))
     } finally {
       setLoading(false)
     }
@@ -58,7 +55,7 @@ export default function NotificationCenter({ signInPath, onNotification }) {
         signOut(signInPath)
         return
       }
-      setError(messageFrom(requestError))
+      setError(messageFrom(requestError, 'Notifications could not be loaded.'))
     }
   }
 
@@ -76,7 +73,7 @@ export default function NotificationCenter({ signInPath, onNotification }) {
         signOut(signInPath)
         return
       }
-      setError(messageFrom(requestError))
+      setError(messageFrom(requestError, 'Notifications could not be loaded.'))
       setNotice('')
     } finally {
       setClearing(false)

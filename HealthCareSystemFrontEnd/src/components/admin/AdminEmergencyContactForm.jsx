@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { isValidPhoneNumber } from '../utils/phoneNumber'
+import { isValidPhoneNumber } from '../../utils/phoneNumber'
 
 export default function AdminEmergencyContactForm({ contact, busy, onSubmit, onCancel }) {
   const [active, setActive] = useState(contact?.active ?? true)

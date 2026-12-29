@@ -1,9 +1,9 @@
 import { fireEvent, render, screen } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
-import AuthPage from './pages/AuthPage'
-import api from './api'
+import AuthPage from './AuthPage'
+import api from '../services/api'
 
-vi.mock('./api', () => ({
+vi.mock('../services/api', () => ({
   default: {
     post: vi.fn(),
   },

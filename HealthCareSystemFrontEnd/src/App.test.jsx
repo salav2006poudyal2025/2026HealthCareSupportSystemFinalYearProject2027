@@ -2,7 +2,7 @@ import { render, screen } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import App from './App'
 
-vi.mock('./api', () => ({
+vi.mock('./services/api', () => ({
   default: {
     get: vi.fn(),
     post: vi.fn(),

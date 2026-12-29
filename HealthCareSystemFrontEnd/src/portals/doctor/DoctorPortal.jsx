@@ -1,16 +1,16 @@
 import { useCallback, useEffect, useState } from 'react'
-import api from '../api'
-import NotificationCenter from './NotificationCenter'
-import { openPrivateDocument, signOut, usePortalGuard } from './portalUtils'
-import { AppShell } from '../components/AppShell'
-import { PageHeader, StatusBadge } from '../components/UI'
-import PaginatedItems from '../components/PaginatedItems'
+import api from '../../services/api'
+import NotificationCenter from '../../components/shared/NotificationCenter'
+import usePortalGuard from '../../hooks/usePortalGuard'
+import { signOut } from '../../services/session'
+import { openPrivateDocument } from '../../services/privateDocuments'
+import { portalMessageFrom as messageFrom } from '../../utils/errorMessage'
+import { AppShell } from '../../layouts/AppShell'
+import { PageHeader } from '../../components/shared/PageHeader'
+import StatusBadge from '../../components/shared/StatusBadge'
+import PaginatedItems from '../../components/shared/PaginatedItems'
 
 const sections = ['Dashboard', 'Shared Patients', 'Appointments', 'Clinical Updates', 'Shared Documents']
-
-function messageFrom(error, fallback) {
-  return error.response?.data?.message || fallback
-}
 
 export default function DoctorPortal() {
   const authorized = usePortalGuard('/doctor/dashboard', '/doctor/sign-in')

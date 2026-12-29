@@ -1,23 +1,23 @@
 import { useCallback, useEffect, useState } from 'react'
 import { CircleMarker, MapContainer, Popup, TileLayer } from 'react-leaflet'
 import 'leaflet/dist/leaflet.css'
-import api from '../api'
-import NotificationCenter from './NotificationCenter'
-import { openPrivateDocument, signOut, usePortalGuard } from './portalUtils'
-import { AppShell } from '../components/AppShell'
-import { PageHeader, StatusBadge } from '../components/UI'
-import EmergencyCallAction from '../components/EmergencyCallAction'
-import PatientProfileSection from '../components/PatientProfileSection'
-import PatientDoctorFinder from '../components/PatientDoctorFinder'
-import PaginatedItems from '../components/PaginatedItems'
-import Icon from '../components/Icon'
+import api from '../../services/api'
+import NotificationCenter from '../../components/shared/NotificationCenter'
+import usePortalGuard from '../../hooks/usePortalGuard'
+import { signOut } from '../../services/session'
+import { openPrivateDocument } from '../../services/privateDocuments'
+import { messageFrom } from '../../utils/errorMessage'
+import { AppShell } from '../../layouts/AppShell'
+import { PageHeader } from '../../components/shared/PageHeader'
+import StatusBadge from '../../components/shared/StatusBadge'
+import EmergencyCallAction from '../../components/shared/EmergencyCallAction'
+import PatientProfileSection from '../../components/patient/PatientProfileSection'
+import PatientDoctorFinder from '../../components/patient/PatientDoctorFinder'
+import PaginatedItems from '../../components/shared/PaginatedItems'
+import Icon from '../../components/shared/Icon'
 
 const sections = ['Dashboard', 'My Profile', 'AI Health Assistant', 'Medical Records', 'Find Doctors', 'My Appointments', 'Clinical Updates', 'Emergency']
 const weekdays = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday']
-
-function messageFrom(error, fallback) {
-  return error.response?.data?.message || fallback
-}
 
 function distanceInKm(origin, destination) {
   if (!origin || !destination) return null

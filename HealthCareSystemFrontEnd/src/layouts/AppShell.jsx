@@ -8,7 +8,7 @@ import {
   UserRound,
   X,
 } from 'lucide-react'
-import Brand from './Brand'
+import Brand from '../components/shared/Brand'
 
 export function AppShell({
   role,

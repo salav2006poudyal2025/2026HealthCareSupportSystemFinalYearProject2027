@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
-import api from '../api'
-import { openPrivateDocument } from './portalUtils'
-import Brand from '../components/Brand'
+import api from '../../services/api'
+import { openPrivateDocument } from '../../services/privateDocuments'
+import Brand from '../../components/shared/Brand'
 
 export default function SharedRecordsPage({ token }) {
   const [accessToken, setAccessToken] = useState('')

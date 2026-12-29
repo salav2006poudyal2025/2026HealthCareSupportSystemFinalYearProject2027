@@ -1,16 +1,16 @@
 import { lazy, Suspense } from 'react'
 import { BrowserRouter, Navigate, Route, Routes, useParams } from 'react-router-dom'
-import './App.css'
-import './portals/portal.css'
+import './styles/application.css'
+import './styles/portals.css'
 import AuthPage from './pages/AuthPage'
 import LandingPage from './pages/LandingPage'
 import EmergencyPage from './pages/EmergencyPage'
 import { roles } from './data/roles'
 
-const AdminPortal = lazy(() => import('./portals/AdminPortal'))
-const DoctorPortal = lazy(() => import('./portals/DoctorPortal'))
-const PatientPortal = lazy(() => import('./portals/PatientPortal'))
-const SharedRecordsPage = lazy(() => import('./portals/SharedRecordsPage'))
+const AdminPortal = lazy(() => import('./portals/admin/AdminPortal'))
+const DoctorPortal = lazy(() => import('./portals/doctor/DoctorPortal'))
+const PatientPortal = lazy(() => import('./portals/patient/PatientPortal'))
+const SharedRecordsPage = lazy(() => import('./portals/shared/SharedRecordsPage'))
 
 function App() {
   return (

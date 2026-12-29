@@ -1,9 +1,9 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import DoctorPortal from './DoctorPortal'
-import api from '../api'
+import api from '../../services/api'
 
-vi.mock('../api', () => ({
+vi.mock('../../services/api', () => ({
   default: {
     get: vi.fn(),
     post: vi.fn(),
@@ -11,13 +11,11 @@ vi.mock('../api', () => ({
   },
 }))
 
-vi.mock('./portalUtils', () => ({
-  usePortalGuard: () => 'authorized',
-  signOut: vi.fn(),
-  openPrivateDocument: vi.fn(),
+vi.mock('../../hooks/usePortalGuard', () => ({
+  default: () => 'authorized',
 }))
 
-vi.mock('./NotificationCenter', () => ({
+vi.mock('../../components/shared/NotificationCenter', () => ({
   default: () => null,
 }))
 

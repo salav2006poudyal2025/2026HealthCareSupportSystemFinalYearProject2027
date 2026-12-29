@@ -71,15 +71,24 @@ Run these from the HealthCareSystemFrontEnd folder.
 | npm run lint | Checks source files for common code issues |
 | npm test | Runs automated frontend tests |
 
-## Where the website files are
+## How the website code is organized
 
-You do not need to open these folders to use SmartCare. They are here for anyone who wants to explore the project.
+You do not need to open these folders to use SmartCare. They group related parts of the website so they are easier to find.
 
 - src/App.jsx connects website addresses to pages.
 - src/pages/ contains the home, sign-in, and public emergency pages.
-- src/portals/ contains the three signed-in portals and their shared styles.
-- src/components/ contains reusable items such as dialogs and navigation.
-- src/api.js connects the website to the backend.
+- src/portals/admin/, src/portals/doctor/, and src/portals/patient/ contain their matching role-specific screens.
+- src/portals/shared/ contains pages used across roles, such as secure shared-record viewing.
+- src/components/admin/ contains reusable Admin forms, dialogs, and record lists.
+- src/components/patient/ contains patient profile and Doctor search features.
+- src/components/shared/ contains UI pieces used across multiple pages or portals.
+- src/layouts/ contains the shared portal shell and navigation layout.
+- src/hooks/ contains reusable React behavior, such as checking portal access.
+- src/services/ contains the API connection, session actions, and private document handling.
+- src/utils/ contains shared helpers, including phone and error-message handling.
+- src/styles/ contains the app-wide, portal, and global stylesheets.
+- src/test/ contains setup shared by automated frontend tests.
+- src/data/ contains shared role information.
 - public/ contains files served directly by the website.
 
 ## Medical use

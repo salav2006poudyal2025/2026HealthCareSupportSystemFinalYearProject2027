@@ -1,5 +1,5 @@
 import { PhoneCall } from 'lucide-react'
-import { phoneNumberHref } from '../utils/phoneNumber'
+import { phoneNumberHref } from '../../utils/phoneNumber'
 
 export default function EmergencyCallAction({ emergency, status, variant = 'compact' }) {
   const callHref = phoneNumberHref(emergency?.emergencyNumber)
